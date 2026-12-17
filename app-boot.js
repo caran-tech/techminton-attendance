@@ -336,6 +336,16 @@
     }, 90000);
   });
 
+  // 팝업을 닫았는데 SDK 가 계속 기다리는 경우 — 창으로 돌아오면 버튼을 풀어 준다(무반응 방지)
+  window.addEventListener("focus", function () {
+    if (!signingIn || appReady) return;
+    setTimeout(function () {
+      if (!signingIn || appReady || auth.currentUser) return;
+      resetLoginBtn();
+      setLoginMsg("로그인이 아직 끝나지 않았습니다.\n로그인 창을 닫으셨다면 다시 눌러 주세요.", true);
+    }, 8000);
+  });
+
   // 세션이 꼬였을 때 사용자가 스스로 풀 수 있는 탈출구(게이트 화면 맨 아래)
   if (gate && gateSmall && !$("gateReset")) {
     var resetBtn = document.createElement("button");

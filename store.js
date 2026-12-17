@@ -7,7 +7,7 @@
  *
  * 앱 키 하나 = RTDB 잎 하나
  *   `att:2026-12-17:<학생ID>:2`  →  `attendance/days/2026-12-17/attS/<학생ID>/2`
- *   `sh:st:2026-12-17:1:0:pick:김현우4` → `attendance/days/2026-12-17/shuttle/st/1/0/pick/김현우4`
+ *   `sh:st:2026-12-17:1:0:pick:홍길동4` → `attendance/days/2026-12-17/shuttle/st/1/0/pick/홍길동4`
  *   `ui:scroll:*` 는 기기 값이라 RTDB 로 보내지 않는다.
  * 설계 근거: work/att-webapp/02-rtdb-schema.md · 07-webapp-changes.md
  */

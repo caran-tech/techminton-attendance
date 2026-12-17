@@ -23,6 +23,18 @@
 | `database.rules.json` | Firebase 보안 규칙(콘솔에 그대로 붙여 넣는 용도) |
 | `vendor/` | Firebase JS SDK 10.12.2 (compat) 사본 — CDN 이 막혀도 뜨게 |
 
+### 로그인 방식 (2026-12-18 수정)
+
+- **기본은 `signInWithPopup`**(같은 창 안에서 끝난다).
+  iOS 사파리(ITP)는 `authDomain`(`techminton-league.firebaseapp.com`)의 저장소를 사이트 도메인과
+  다른 것으로 보고 막기 때문에, `signInWithRedirect` 로 돌아오면 로그인 상태가 풀려
+  **로그인 화면만 되풀이**됐습니다.
+- `signInWithRedirect` 는 **팝업 차단(`auth/popup-blocked`)·미지원 환경·홈 화면 앱(standalone)** 에서만 폴백으로 씁니다.
+- 팝업 실패·리다이렉트 오류는 로그인 화면에 원인 코드를 그대로 보여 줍니다(무반응·무한루프 방지).
+  90초 무응답·창 복귀 시 버튼이 스스로 풀리고, 화면 아래 **`로그인 정보 지우고 처음부터`** 로 세션을 비울 수 있습니다.
+- 파일을 고치면 `index.html` 의 `?v=` 값과 `sw.js` 의 `VERSION`·`SHELL` 을 함께 올려야 아이폰이 새 파일을 바로 받습니다.
+- 홈 화면 앱(standalone)에서 리다이렉트가 계속 풀리면 근본 해결은 `authDomain` 을 같은 도메인으로 두는 것입니다(커스텀 도메인 필요).
+
 ## 처음 한 번 설정 (사용자)
 
 1. **Firebase 규칙 게시** — <https://console.firebase.google.com/project/techminton-league/database/techminton-league-default-rtdb/rules>

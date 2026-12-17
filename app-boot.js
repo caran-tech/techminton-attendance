@@ -212,39 +212,186 @@
     netbar.textContent = "오프라인 · 기기에 저장된 값으로 보여 줍니다";
   }
 
-  /* ---------- 구글 로그인 ---------- */
-  gateBtn.addEventListener("click", function () {
-    var mode = gate.dataset.mode || "login";
+  /* ---------- 구글 로그인 ----------
+   * iOS 사파리(ITP)는 authDomain(techminton-league.firebaseapp.com)의 저장소를
+   * 사이트 도메인(caran-tech.github.io)과 다른 것으로 보고 막는다.
+   * 그래서 signInWithRedirect 로 돌아오면 로그인 상태가 풀려 '로그인 화면만 되풀이'된다.
+   * → 기본은 같은 창에서 끝나는 signInWithPopup, 팝업을 못 쓰는 경우에만 리다이렉트.
+   */
+  var signingIn = false;
+  var loginTimer = null;
+  var lastAuthError = "";   // onAuthStateChanged(null) 이 지워 버리지 않도록 따로 들고 있는다
+  var blockState = null;     // 허용되지 않은 계정 등 — 로그아웃 뒤에도 문구를 유지한다
+
+  function isIOS() {
+    var ua = navigator.userAgent || "";
+    if (/iPad|iPhone|iPod/.test(ua)) return true;
+    return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  }
+  function isStandalone() {
+    if (window.navigator.standalone === true) return true;   // iOS 홈화면 앱
+    try { return !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches); }
+    catch (e) { return false; }
+  }
+  // 카카오톡·네이버·인스타그램 등 인앱 브라우저 — 구글이 로그인 자체를 거절한다(disallowed_useragent)
+  function isInAppBrowser() {
+    var ua = navigator.userAgent || "";
+    return /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|everytime|Toss|; wv\)/i.test(ua);
+  }
+  function verTag() { return window.APP_VERSION ? " · v" + window.APP_VERSION : ""; }
+  function loginSmall() {
+    if (isStandalone()) return "홈화면 앱에서는 구글 로그인 창이 열리지 않아 같은 창에서 이동합니다." + verTag();
+    if (isInAppBrowser()) return "앱 안 브라우저에서는 구글이 로그인을 막습니다. 아이폰 '사파리'로 열어 주세요." + verTag();
+    return "처음 한 번만 로그인하면 이 기기에서는 다시 묻지 않습니다." + verTag();
+  }
+
+  function setLoginMsg(text, isErr) {
+    if (!gateMsg) return;
+    gateMsg.className = "gate-msg" + (isErr ? " err" : "");
+    gateMsg.textContent = text || "";
+  }
+  function resetLoginBtn() {
+    signingIn = false;
+    if (loginTimer) { clearTimeout(loginTimer); loginTimer = null; }
+    if (!gateBtn) return;
+    gateBtn.disabled = false;
+    gateBtn.textContent = "테크민턴 계정으로 로그인";
+  }
+
+  // 리다이렉트 폴백 — 팝업을 쓸 수 없을 때만(홈화면 앱·팝업 차단)
+  function redirectLogin(why) {
+    if (loginTimer) { clearTimeout(loginTimer); loginTimer = null; }
+    if (gateBtn) { gateBtn.disabled = true; gateBtn.textContent = "이동 중…"; }
+    setLoginMsg((why ? why + "\n" : "") + "구글 로그인 화면으로 이동합니다…", false);
+    auth.signInWithRedirect(provider).catch(function (err) {
+      resetLoginBtn();
+      setLoginMsg("로그인 화면으로 이동하지 못했습니다.\n" + ((err && (err.code || err.message)) || ""), true);
+    });
+  }
+
+  function popupLogin() {
+    var p;
+    try {
+      p = auth.signInWithPopup(provider);          // 클릭 이벤트 안에서 바로 불러야 iOS 가 막지 않는다
+    } catch (e) {
+      redirectLogin("팝업 로그인을 시작하지 못했습니다.");
+      return;
+    }
+    p.then(function (res) {
+      // 성공하면 onAuthStateChanged 가 이어서 앱을 연다
+      if (res && res.user) { resetLoginBtn(); }
+    }).catch(function (err) {
+      var code = String((err && err.code) || "");
+      var msg = String((err && err.message) || "");
+      var body = code + " " + msg;
+
+      // 팝업 자체를 못 여는 환경 → 리다이렉트로 한 번만 넘긴다
+      if (/popup-blocked|popup_blocked|operation-not-supported-in-this-environment|web-storage-unsupported/i.test(body)) {
+        redirectLogin("이 브라우저에서는 로그인 창을 열 수 없어 다른 방식으로 진행합니다.");
+        return;
+      }
+
+      resetLoginBtn();
+
+      if (/popup-closed-by-user|cancelled-popup-request|user-cancelled/i.test(body)) {
+        setLoginMsg("로그인 창이 닫혔습니다. 다시 눌러 주세요.", true);
+        return;
+      }
+      if (/disallowed_useragent|disallowed-useragent/i.test(body)) {
+        setLoginMsg("구글이 이 브라우저에서의 로그인을 막았습니다.\n아이폰 '사파리' 앱에서 같은 주소를 열어 로그인해 주세요.", true);
+        return;
+      }
+      if (/unauthorized-domain|invalid-api-key|api-key-not-valid/i.test(body)) {
+        setLoginMsg("Firebase 설정을 확인해 주세요.\n" + (code || msg), true);
+        return;
+      }
+      setLoginMsg("로그인하지 못했습니다.\n" + (code ? code + " — " + msg : msg), true);
+    });
+  }
+
+  if (gateBtn) gateBtn.addEventListener("click", function () {
+    var mode = (gate && gate.dataset.mode) || "login";
     if (mode === "loading") return;
     if (mode === "error") { location.reload(); return; }
-    gateBtn.disabled = true;
-    gateBtn.textContent = "이동 중…";
-    gateMsg.textContent = "";
-    auth.signInWithRedirect(provider).catch(function (err) {
-      gateBtn.disabled = false;
-      gateBtn.textContent = "테크민턴 계정으로 로그인";
-      gateMsg.className = "gate-msg err";
-      gateMsg.textContent = "로그인하지 못했습니다. " + ((err && err.message) || "");
-    });
+    if (signingIn) return;
+
+    signingIn = true;
+    blockState = null;
+    lastAuthError = "";
+    if (gateBtn) { gateBtn.disabled = true; gateBtn.textContent = "로그인 중…"; }
+    setLoginMsg("", false);
+
+    // 홈화면 앱(standalone)은 팝업이 안 되므로 리다이렉트로 바로 간다
+    if (isStandalone()) { redirectLogin(""); return; }
+
+    popupLogin();
+
+    // 어느 쪽도 응답이 없을 때 버튼이 잠긴 채로 남지 않게 하는 안전장치
+    if (loginTimer) clearTimeout(loginTimer);
+    loginTimer = setTimeout(function () {
+      if (!signingIn || appReady) return;
+      if (auth.currentUser) return;
+      resetLoginBtn();
+      setLoginMsg("로그인 창에서 마무리하지 못했습니다. 다시 눌러 주세요.\n(응답 없음 · " + (isIOS() ? "iOS" : "브라우저") + ")", true);
+    }, 90000);
   });
 
-  auth.getRedirectResult().catch(function (err) {
-    if (!err) return;
-    gateMsg.className = "gate-msg err";
-    gateMsg.textContent = "로그인을 마치지 못했습니다. " + ((err && (err.message || err.code)) || "");
+  // 세션이 꼬였을 때 사용자가 스스로 풀 수 있는 탈출구(게이트 화면 맨 아래)
+  if (gate && gateSmall && !$("gateReset")) {
+    var resetBtn = document.createElement("button");
+    resetBtn.id = "gateReset";
+    resetBtn.type = "button";
+    resetBtn.textContent = "로그인 정보 지우고 처음부터";
+    resetBtn.style.cssText = "display:block;margin:16px auto 0;background:none;border:0;color:#64748b;" +
+      "font:inherit;font-size:12px;text-decoration:underline;padding:8px;cursor:pointer;";
+    resetBtn.addEventListener("click", function () {
+      try { auth.signOut(); } catch (e) {}
+      try {
+        Object.keys(localStorage).forEach(function (k) { if (/^firebase:/i.test(k)) localStorage.removeItem(k); });
+      } catch (e) {}
+      try { if (window.indexedDB) window.indexedDB.deleteDatabase("firebaseLocalStorageDb"); } catch (e) {}
+      try { sessionStorage.clear(); } catch (e) {}
+      location.reload();
+    });
+    gateSmall.parentNode.appendChild(resetBtn);
+  }
+
+  // 리다이렉트로 돌아온 경우의 결과(폴백으로 간 경우에만 의미가 있다)
+  auth.getRedirectResult().then(function (res) {
+    if (res && res.user) { resetLoginBtn(); }
+  }).catch(function (err) {
+    var code = String((err && err.code) || "");
+    var msg = String((err && err.message) || "");
+    if (!code && !msg) return;
+    lastAuthError = "로그인을 마치지 못했습니다.\n" + (code ? code + " — " + msg : msg) +
+      "\n다시 눌러 주세요. 계속 되면 사파리에서 주소를 새로 열어 주세요.";
+    setLoginMsg(lastAuthError, true);
   });
 
   auth.onAuthStateChanged(function (user) {
     if (!user) {
       appReady = false;
-      setGate("login", "허용된 테크민턴 계정으로만 열립니다.",
-        "처음 한 번만 로그인하면 이 기기에서는 다시 묻지 않습니다.");
+      resetLoginBtn();
+      if (loginTimer) { clearTimeout(loginTimer); loginTimer = null; }
+      if (blockState) {                       // 허용되지 않은 계정 안내를 지우지 않는다
+        setGate(blockState.state, blockState.msg, blockState.small);
+        return;
+      }
+      setGate("login", lastAuthError || "허용된 테크민턴 계정으로만 열립니다.", loginSmall());
       return;
     }
+    lastAuthError = "";
+    blockState = null;
+    resetLoginBtn();
     var email = String(user.email || "").toLowerCase();
     if (allowed.length && allowed.indexOf(email) < 0) {
-      auth.signOut();
-      setGate("denied", "허용되지 않은 계정입니다.\n" + (email || "이 계정") + " → 테크민턴 계정으로 다시 로그인해 주세요.", "");
+      blockState = {
+        state: "denied",
+        msg: "허용되지 않은 계정입니다.\n" + (email || "이 계정") + " → 테크민턴 계정으로 다시 로그인해 주세요.",
+        small: "아래 버튼을 누르고 테크민턴 계정(tjtechminton@gmail.com)을 고르세요." + verTag()
+      };
+      auth.signOut().catch(function () {});
+      setGate(blockState.state, blockState.msg, blockState.small);
       return;
     }
     if (appReady) return;

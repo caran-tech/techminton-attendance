@@ -1,0 +1,38 @@
+{
+  "rules": {
+    "league_state": {
+      ".read": true,
+      ".write": true
+    },
+    "attendance": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email === 'tjtechminton@gmail.com' || root.child('access').child(auth.uid).val() === true)",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email === 'tjtechminton@gmail.com' || root.child('access').child(auth.uid).val() === true)",
+      "meta": {
+        "$key": {
+          ".validate": true
+        }
+      },
+      "days": {
+        "$date": {
+          ".validate": "$date.matches(/^\\d{4}-\\d{2}-\\d{2}$/)"
+        }
+      },
+      "perm": {
+        "$any": {
+          ".validate": true
+        }
+      },
+      "log": {
+        "timeline": {
+          "$entry": {
+            ".validate": "newData.hasChildren(['ts', 'title'])"
+          }
+        }
+      }
+    },
+    "access": {
+      ".read": false,
+      ".write": false
+    }
+  }
+}

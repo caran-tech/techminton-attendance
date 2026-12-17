@@ -1,0 +1,62 @@
+# 테크민턴 출석부 차량 운행 (웹앱)
+
+태전 테크민턴의 **출석부 + 차량 운행** 앱을 미니앱에서 웹앱으로 옮긴 것입니다.
+같은 화면·같은 규칙 그대로이고, 저장소만 **Firebase Realtime Database**로 바뀌었습니다.
+
+- 주소: `https://caran-tech.github.io/techminton-attendance/`
+  (아이폰은 사파리로 열고 → 공유 → **홈 화면에 추가** 하면 앱처럼 열립니다)
+- 로그인: **구글 로그인**(허용 계정만). 로그인 전에는 원생 이름·노선이 화면에 나오지 않습니다.
+- 저장: Firebase RTDB `attendance/` (프로젝트 `techminton-league`)
+  · 원생 명단·차량 노선 `attendance/roster` — **코드에 이름을 넣지 않습니다**(공개 저장소이므로)
+  · 날짜별 출결 `attendance/days/<YYYY-MM-DD>/…`, 요일 고정 이동 `attendance/perm`, 변경 이력 `attendance/log/timeline`
+- 시트 반영: `📤 시트 보내기` → Apps Script 웹앱(`APPS_SCRIPT_URL`)이 구글 시트에 직접 씀
+
+## 파일
+
+| 파일 | 내용 |
+| --- | --- |
+| `index.html` | 화면·출결·차량 운행 로직(미니앱과 동일, 저장층만 `LS`로 교체) |
+| `store.js` | 저장층 — 앱 키 ↔ RTDB 경로 변환, 캐시·오프라인 대기열·실시간 동기화 |
+| `app-boot.js` | 구글 로그인 게이트, 원생 명단 로드, 부팅, 시트 보내기 |
+| `firebase-config.js` | Firebase 설정 · 허용 계정 목록 · **Apps Script URL** |
+| `manifest.webmanifest`, `sw.js`, `icon-*.png` | 홈 화면 추가(PWA) · 오프라인 캐시 |
+| `database.rules.json` | Firebase 보안 규칙(콘솔에 그대로 붙여 넣는 용도) |
+| `vendor/` | Firebase JS SDK 10.12.2 (compat) 사본 — CDN 이 막혀도 뜨게 |
+
+## 처음 한 번 설정 (사용자)
+
+1. **Firebase 규칙 게시** — <https://console.firebase.google.com/project/techminton-league/database/techminton-league-default-rtdb/rules>
+   `database.rules.json` 내용을 붙여 넣고 **게시**. 이때부터 `attendance`는 로그인한 허용 계정만 읽고 씁니다.
+2. **GitHub Pages 켜기** — 저장소 Settings → Pages → Source `Deploy from a branch` → `main` / `/ (root)` → Save.
+   잠시 뒤 `https://caran-tech.github.io/techminton-attendance/` 가 열립니다.
+   (이미 Firebase Auth 에 `caran-tech.github.io` 가 승인된 도메인으로 들어가 있어 추가 작업은 없습니다)
+3. **Apps Script 배포 주소 넣기** — 테크민턴 계정으로 만든 웹앱을 배포한 뒤 나온 `/exec` 주소를
+   `firebase-config.js` 의 `APPS_SCRIPT_URL` 에 넣고 커밋하면 `📤 시트 보내기` 가 바로 동작합니다.
+   (그 전에는 버튼을 누르면 "아직 설정되지 않았습니다" 안내만 나옵니다)
+4. **두 번째 사람을 허용하려면** — Firebase 콘솔 → Realtime Database 데이터 탭에서
+   `access/<그 사람 uid>: true` 한 줄을 추가합니다(코드 수정 없음). `firebase-config.js` 의
+   `ALLOWED_EMAILS` 는 화면에서 먼저 걸러 주는 목록이고, 최종 판단은 DB 규칙이 합니다.
+
+## 동작 방식 (요약)
+
+- 앱은 지금과 똑같이 `att:2026-12-17:<학생ID>:2` 같은 키로 읽고 씁니다.
+  `store.js` 가 그 키를 `attendance/days/2026-12-17/attS/<학생ID>/2` 로 바꿔 주므로 화면·규칙·탭 동작은 그대로입니다.
+- **키 하나 = 잎 하나**라서 두 기기가 서로 다른 학생을 체크해도 덮어쓰지 않습니다.
+- 부팅 순서: 구글 로그인 → `roster` 읽기 → 오늘·어제·`perm`·`log` 스냅숏 → `boot()`.
+  스냅숏을 받은 뒤에만 쓰기를 시작하므로 첫 화면이 저장값을 덮어쓰지 않습니다.
+- 지난 날짜(`◀`)·월별 현황은 그 날짜/그 달을 그때 한 번 받아 캐시에 채웁니다.
+- `ui:scroll:*`(마지막 보던 위치)는 기기 값이라 동기화하지 않습니다.
+- 오프라인: 기기에 남은 값으로 화면이 뜨고, 체크는 `저장 대기 N건`으로 쌓였다가 연결되면 자동으로 보냅니다.
+
+## 개인정보
+
+- 공개 저장소이므로 **원생 이름·학년·정류장은 코드에 넣지 않습니다.** 전부 로그인 뒤 RTDB에서 받습니다.
+- 로그아웃하면 이 기기에 저장된 출석 자료(원생 이름 포함)를 지웁니다.
+- `league_state/`는 리그·대회 앱이 아직 로그인 없이 쓰기 때문에 이번에 잠그지 않았습니다. 대회 앱에 로그인을 붙이는 시점에 함께 잠그는 것을 권합니다.
+
+## 다음 단계(2단계 후보)
+
+1. 차량 키를 `이름` → `학생ID`로 (이름 변경·동명이인 안전)
+2. `sh:mk`·`perm` 배열을 잎 단위로 쪼개 동시 편집 충돌 제거
+3. 변경 이력(`log:timeline`)도 항목 단위로만 쓰기(지금은 배열 전체를 한 번에 씀)
+4. 교육비 앱도 같은 방식으로

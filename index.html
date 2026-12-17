@@ -1,0 +1,3591 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>테크민턴 출석부 차량 운행</title>
+<meta name="description" content="태전 테크민턴 출석부 · 차량 운행">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#16a34a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="테크민턴 출석부">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #111827;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --primary: #16a34a;
+    --primary-bg: #dcfce7;
+    --primary-border: #22c55e;
+    --absent: #dc2626;
+    --absent-bg: #fee2e2;
+    --absent-border: #ef4444;
+    --accent: #2563eb;
+    --accent-bg: #eff6ff;
+    --chip-bg: #f3f4f6;
+    --chip-drop-border: #3b82f6;
+    --chip-pick-border: #ec4899;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --card: #1a1d24;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --border: #2b303b;
+      --primary: #4ade80;
+      --primary-bg: #143321;
+      --primary-border: #22c55e;
+      --absent: #f87171;
+      --absent-bg: #3b1619;
+      --absent-border: #ef4444;
+      --accent: #60a5fa;
+      --accent-bg: #172554;
+      --chip-bg: #262b35;
+      --chip-drop-border: #60a5fa;
+      --chip-pick-border: #f472b6;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  /* iOS WKWebView 에서 위아래로 빠르게 팍팍 밀 때 WebView 뒤 흰 바탕이 번쩍이는 현상 방지.
+     루트(html·body)는 화면 높이에 고정하고 스크롤을 막는다 → 러버밴드 바운스 자체가 없다.
+     실제 스크롤은 .app 하나가 맡고, 그 바탕을 페이지 바탕색(--bg)으로 칠해 두어
+     스크롤 끝에서 튕겨도 흰색이 아니라 앱 바탕색이 보인다.
+     touch-action 은 여기서 막지 않는다 — 월별 표(.table-wrap)가 옆으로 스크롤해야 하기 때문. */
+  html {
+    height: 100%;
+    background: var(--bg);
+    max-width: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body {
+    height: 100%;
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.4;
+    max-width: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .app {
+    height: 100%;
+    width: 100%;
+    background: var(--bg);
+    overflow-y: auto;
+    overflow-x: hidden;   /* clip 미지원 구형 Safari 폴백 */
+    overflow-x: clip;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain; /* .app 끝에서 루트로 스크롤이 넘어가지 않게 */
+  }
+  .wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 14px 16px calc(28px + env(safe-area-inset-bottom));
+    min-width: 0;
+  }
+  /* 헤더 바탕이 화면 폭을 꽉 채우게(좌우 16px 여백은 안쪽 패딩으로) 한다. */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--bg);
+    padding: 8px 16px;
+    margin-left: -16px;
+    margin-right: -16px;
+    box-shadow: 0 6px 10px -10px rgba(0,0,0,0.35);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    max-width: 100vw;
+    min-width: 0;
+    touch-action: pan-y;
+    /* 빠른 스크롤에서 헤더를 매 프레임 다시 그리지 않도록 자기 레이어로 올린다 */
+    transform: translateZ(0);
+  }
+  .brand {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tabs {
+    display: inline-flex;
+    background: var(--chip-bg);
+    border-radius: 12px;
+    padding: 4px;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .tab-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 9px;
+    cursor: pointer;
+    min-width: 0;
+  }
+  .tab-btn.active {
+    background: var(--card);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .toolbar {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .date-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .icon-btn {
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 6px 11px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .date-label {
+    font-size: 16px;
+    font-weight: 700;
+    min-width: 142px;
+    text-align: center;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .pill-toggle {
+    border: 1px solid var(--border);
+    background: var(--chip-bg);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .pill-toggle.on {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  /* 시트 보내기: 조작 바 끝에서 바로 눈에 띄게. 좁은 화면에서는 한 줄 전체를 쓰는 버튼이 된다. */
+  .sheet-send {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    text-decoration: none;
+    border: 1px solid var(--primary);
+    background: var(--primary-bg);
+    color: var(--primary);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  @media (max-width: 560px) {
+    .sheet-send { flex: 1 0 100%; padding: 8px 12px; font-size: 14px; }
+  }
+  .stats-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .stat-chip {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 7px 12px;
+  }
+  .stat-chip.present { color: var(--primary); border-color: var(--primary-border); background: var(--primary-bg); }
+  .stat-chip.absent { color: var(--absent); border-color: var(--absent-border); background: var(--absent-bg); }
+  .hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  /* minmax(0, 1fr): 카드 내용의 최소 폭이 트랙을 밀어내지 않게 한다(가로 넘침의 원인). */
+  .sessions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    min-width: 0;
+    touch-action: pan-y;
+  }
+  @media (min-width: 820px) {
+    .sessions {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-items: start;
+    }
+  }
+  .session-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    min-width: 0;
+  }
+  .session-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    min-width: 0;
+  }
+  .session-title {
+    font-size: 15px;
+    font-weight: 800;
+    min-width: 0;
+  }
+  .session-count {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+    min-width: 0;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    min-width: 0;
+  }
+  .stu-card {
+    min-width: 0;
+    border: 1.5px solid var(--border);
+    background: var(--card);
+    border-radius: 11px;
+    padding: 10px;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--text);
+    transition: transform 0.06s ease, background 0.12s ease, border-color 0.12s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    user-select: none;
+  }
+  .stu-card:active { transform: scale(0.97); }
+  .stu-card.present {
+    background: var(--primary-bg);
+    border-color: var(--primary-border);
+  }
+  .stu-card.absent {
+    background: var(--absent-bg);
+    border-color: var(--absent-border);
+  }
+  /* 이름과 상태 뱃지가 카드 폭을 넘으면 이름은 줄이지 않고 뱃지가 다음 줄로 내려간다. */
+  .stu-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-width: 0;
+  }
+  .stu-name {
+    font-size: 15px;
+    font-weight: 700;
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .stu-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--chip-bg);
+    color: var(--muted);
+    white-space: nowrap;
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+  .stu-card.present .stu-badge { background: rgba(34,197,94,0.18); color: var(--primary); }
+  .stu-card.absent .stu-badge { background: rgba(239,68,68,0.18); color: var(--absent); }
+  .stu-meta {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-width: 0;
+  }
+  .stu-meta-txt {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 24px 8px;
+    font-size: 13px;
+  }
+  /* Monthly view */
+  /* 월별 표는 이 안에서만 옆으로 스크롤한다(페이지 전체는 넘치지 않음). */
+  .table-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow-x: auto;
+    max-width: 100%;
+    min-width: 0;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    white-space: nowrap;
+  }
+  th {
+    font-weight: 700;
+    color: var(--muted);
+    background: var(--chip-bg);
+  }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-width: 280px;
+    white-space: normal;
+  }
+  .dot {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 5px;
+  }
+  .dot.P { background: var(--primary-bg); color: var(--primary); }
+  .dot.A { background: var(--absent-bg); color: var(--absent); }
+  .dot.M { background: #e0f2fe; color: #0369a1; }
+  @media (prefers-color-scheme: dark) {
+    .dot.M { background: #0c4a6e; color: #7dd3fc; }
+  }
+  .session-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+  }
+  .add-makeup-btn {
+    border: 1px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    border-radius: 7px;
+    padding: 3px 9px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .makeup-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #e0f2fe;
+    color: #0369a1;
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+  @media (prefers-color-scheme: dark) {
+    .makeup-tag { background: #0c4a6e; color: #7dd3fc; }
+  }
+  .makeup-tag.perm { background: #f5f3ff; color: #5b21b6; }
+  @media (prefers-color-scheme: dark) {
+    .makeup-tag.perm { background: #2e1065; color: #ddd6fe; }
+  }
+  /* 오늘 출석 카드: 삭제 / 부 이동 */
+  .stu-ctl { display: inline-flex; align-items: center; gap: 4px; }
+  .stu-del,
+  .stu-move {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 9px;
+    background: rgba(100,116,139,0.16);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .stu-del { width: 18px; padding: 0; border-radius: 50%; font-size: 11px; }
+  .stu-move-row { display: flex; gap: 4px; margin-top: 6px; }
+  .stu-move-row span {
+    flex: 1 1 0;
+    text-align: center;
+    border: 1px solid var(--accent);
+    background: var(--accent-bg);
+    color: var(--accent);
+    border-radius: 7px;
+    padding: 4px 0;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .stu-confirm { display: inline-flex; align-items: center; gap: 3px; }
+  .stu-confirm-del,
+  .stu-confirm-cancel {
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.3;
+    cursor: pointer;
+  }
+  .stu-confirm-del { background: var(--absent); color: #fff; }
+  .stu-confirm-cancel { background: var(--card); border: 1px solid var(--border); color: var(--text); }
+  .makeup-del {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(100,116,139,0.16);
+    color: var(--muted);
+    font-size: 11px;
+    margin-left: 4px;
+  }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 100;
+    padding: 16px;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%;
+    max-width: 480px;
+    max-height: 75vh;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .modal-search {
+    margin: 10px 14px;
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+  }
+  .modal-list {
+    overflow-y: auto;
+    padding: 0 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .modal-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .modal-item small { color: var(--muted); font-size: 12px; }
+  .actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .action-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .action-link.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  /* Shuttle tab — 1·2·3부 세로 통합 */
+  .sh-sess-block { margin: 0; }
+  .sh-sess-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 9px 12px;
+    background: #fdf2f8;
+    border-left: 5px solid #ec4899;
+    border-radius: 10px;
+  }
+  .sh-sess-name {
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    color: #db2777;
+  }
+  .sh-sess-time {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .sh-sess-dot {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--muted);
+    opacity: 0.75;
+  }
+  .sh-sess-divider {
+    height: 3px;
+    margin: 24px 0 20px;
+    border-radius: 999px;
+    background: #ec4899;
+    opacity: 0.55;
+  }
+  @media (prefers-color-scheme: dark) {
+    .sh-sess-head { background: rgba(236, 72, 153, 0.14); border-left-color: #f472b6; }
+    .sh-sess-name { color: #f472b6; }
+    .sh-sess-divider { background: #f472b6; }
+  }
+  .sh-flex-bar {
+    background: #e0f2fe;
+    border: 1px solid #0284c7;
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    min-width: 0;
+  }
+  @media (prefers-color-scheme: dark) {
+    .sh-flex-bar { background: #0c4a6e; border-color: #7dd3fc; }
+  }
+  .sh-flex-title { font-size: 13px; font-weight: 800; color: #0284c7; }
+  @media (prefers-color-scheme: dark) {
+    .sh-flex-title { color: #7dd3fc; }
+  }
+  .sh-flex-btns { display: flex; gap: 5px; }
+  .sh-flex-btn {
+    border: 1px solid #0284c7;
+    background: var(--card);
+    color: #0284c7;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .sh-flex-btn.on { background: #0284c7; color: #fff; }
+  @media (prefers-color-scheme: dark) {
+    .sh-flex-btn { border-color: #7dd3fc; color: #7dd3fc; }
+    .sh-flex-btn.on { background: #0284c7; color: #fff; }
+  }
+  .sh-stops {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    touch-action: pan-y;
+  }
+  @media (min-width: 720px) {
+    .sh-stops {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+  }
+  .sh-stop-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    min-width: 0;
+  }
+  .sh-stop-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sh-stop-left { display: flex; align-items: baseline; gap: 8px; }
+  .sh-stop-time {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .sh-stop-name { font-size: 15px; font-weight: 800; }
+  .sh-cols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    min-width: 0;
+  }
+  .sh-col-label { font-size: 11px; font-weight: 800; margin-bottom: 6px; }
+  .sh-col-label.drop { color: var(--muted); }
+  .sh-col-label.pick { color: var(--muted); }
+  .sh-chips { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .sh-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px;
+    border: 1.5px solid transparent;
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* 이름이 칸보다 길면 칸 안에서 말줄임(칩이 옆으로 삐져나가지 않게). */
+  .sh-chip-name { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* 체크 전에는 승차·하차 모두 같은 회색 바탕이고, 테두리 색으로 승차(핑크)·하차(파랑)를 구분한다. */
+  .sh-chip.drop { background: var(--chip-bg); color: var(--text); border-color: var(--chip-drop-border); }
+  .sh-chip.pick { background: var(--chip-bg); color: var(--text); border-color: var(--chip-pick-border); }
+  .sh-chip.flex { box-shadow: inset 0 0 0 1.5px #0284c7; }
+  .sh-chip.boarded {
+    background: var(--primary-bg) !important;
+    color: var(--primary) !important;
+    border-color: var(--primary) !important;
+  }
+  .sh-chip.walk {
+    background: #fef08a !important;
+    color: #854d0e !important;
+    border-color: #eab308 !important;
+  }
+  @media (prefers-color-scheme: dark) {
+    .sh-chip.walk {
+      background: #422006 !important;
+      color: #fde047 !important;
+      border-color: #eab308 !important;
+    }
+  }
+  .sh-chip.absent {
+    background: var(--absent-bg) !important;
+    color: var(--absent) !important;
+    border-color: transparent !important;
+    text-decoration: line-through;
+    opacity: 0.78;
+  }
+  /* 보강 칩(체크 전): 바탕은 기본 칩 색 그대로 두고 테두리만 녹색으로 둬서 탑승(녹색 바탕)과 구분한다.
+     탑승·자차·도보·결석 상태는 각 클래스가 !important로 덮어쓴다. */
+  .sh-chip.makeup {
+    background: var(--chip-bg);
+    color: var(--text);
+    border-color: var(--primary);
+    border-width: 2px;
+  }
+  .sh-badge {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 5px;
+    border-radius: 4px;
+    text-decoration: none;
+    display: inline-block;
+  }
+  .sh-badge.ok { background: var(--primary); color: #fff; }
+  .sh-badge.walk { background: #ca8a04; color: #fff; }
+  .sh-badge.foot { background: #0d9488; color: #fff; }
+  .sh-chip.foot {
+    background: #ccfbf1 !important;
+    color: #115e59 !important;
+    border-color: #14b8a6 !important;
+  }
+  @media (prefers-color-scheme: dark) {
+    .sh-chip.foot {
+      background: #042f2e !important;
+      color: #5eead4 !important;
+      border-color: #14b8a6 !important;
+    }
+  }
+  .sh-mode-toggle.tri { grid-template-columns: 1fr 1fr 1fr; }
+  .sh-badge.abs { background: var(--absent); color: #fff; }
+  .sh-badge.mk { background: var(--primary); color: #fff; }
+  .sh-badge.flx { background: #0284c7; color: #fff; }
+  .sh-type-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: 12px 14px 0;
+  }
+  .sh-type-btn {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .sh-type-btn.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .sh-mk-save {
+    margin: 0 14px 14px;
+    padding: 11px;
+    border: none;
+    border-radius: 10px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  #shMkList { flex: 1 1 auto; min-height: 84px; }
+  .sh-mk-added {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sh-mk-added.has { color: var(--primary); }
+  .sh-mk-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+  }
+  .sh-mk-done {
+    flex: 0 0 auto;
+    border: none;
+    border-radius: 9px;
+    background: var(--primary);
+    color: #fff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    padding: 8px 15px;
+    cursor: pointer;
+  }
+  .sh-mk-manual {
+    padding: 0 14px 10px;
+    background: var(--card);
+  }
+  .sh-mk-manual-btn {
+    width: 100%;
+    margin-top: 8px;
+    border: 1px dashed var(--border);
+    background: transparent;
+    color: var(--muted);
+    border-radius: 9px;
+    padding: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .sh-mk-manual .modal-search { margin: 8px 0 0; }
+  .sh-mk-manual .sh-mk-save { margin: 8px 0 0; }
+  /* 보강 / 고정 선택 */
+  .sh-mode-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: 10px 14px 0;
+  }
+  .sh-mode-btn {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--muted);
+    border-radius: 9px;
+    padding: 8px 6px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .sh-mode-btn.on { background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary); }
+  .sh-mode-note {
+    margin: 6px 14px 0;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--muted);
+  }
+  /* 차량 명단 칩: 고정 / 삭제 */
+  .sh-chip-right { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+  .sh-chip.perm { background: #f5f3ff; color: #5b21b6; border-color: #c4b5fd; }
+  @media (prefers-color-scheme: dark) {
+    .sh-chip.perm { background: #2e1065; color: #ddd6fe; border-color: #7c3aed; }
+  }
+  .sh-badge.perm { background: #7c3aed; color: #fff; }
+  .sh-del {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(100,116,139,0.16);
+    color: var(--muted);
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .sh-chip.confirming { outline: 2px solid var(--absent); outline-offset: -2px; }
+  .sh-confirm { display: inline-flex; align-items: center; gap: 3px; }
+  .sh-confirm-row {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+    margin-top: 4px;
+  }
+  .sh-confirm-del,
+  .sh-confirm-cancel {
+    display: inline-block;
+    border-radius: 6px;
+    padding: 3px 7px;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+  .sh-confirm-del { background: var(--absent); color: #fff; }
+  .sh-confirm-cancel { background: var(--card); border: 1px solid var(--border); color: var(--text); }
+  /* 상단 4탭: 좁은 화면에서도 한 줄에 들어가게 */
+  @media (max-width: 640px) {
+    header { gap: 8px; }
+    .tabs { display: flex; width: 100%; }
+    .tab-btn {
+      flex: 1 1 0;
+      min-width: 0;
+      padding: 8px 4px;
+      font-size: 13px;
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+      text-align: center;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+  /* 변경 이력 타임라인 */
+  .tl-filters {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .tl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tl-search {
+    flex: 1 1 140px;
+    min-width: 110px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 9px 11px;
+    font-family: inherit;
+    font-size: 13px;
+  }
+  .tl-search:focus { outline: 2px solid var(--primary-border); outline-offset: -1px; }
+  .tl-hint { font-size: 12px; color: var(--muted); margin: 0 2px 12px; line-height: 1.45; }
+  .tl-date {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--muted);
+    margin: 16px 0 10px;
+  }
+  .tl-date::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--border); }
+  .tl-list { position: relative; padding-left: 20px; touch-action: pan-y; }
+  .tl-list::before {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--border);
+  }
+  .tl-item {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+  .tl-item::before {
+    content: "";
+    position: absolute;
+    left: -18px;
+    top: 15px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--card);
+    border: 2px solid var(--muted);
+  }
+  .tl-item.roster::before { border-color: var(--accent); }
+  .tl-item.attendance::before { border-color: var(--primary); }
+  .tl-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+  .tl-time { font-family: "JetBrains Mono", Pretendard, monospace; font-size: 11px; font-weight: 700; color: var(--muted); }
+  .tl-badge {
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--chip-bg);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    line-height: 1.35;
+  }
+  .tl-badge.src-att { background: var(--primary-bg); color: var(--primary); border-color: var(--primary-border); }
+  .tl-badge.src-sh { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+  .tl-badge.src-link { background: #f5f3ff; color: #6d28d9; border-color: #c4b5fd; }
+  @media (prefers-color-scheme: dark) {
+    .tl-badge.src-link { background: #2e1065; color: #ddd6fe; border-color: #7c3aed; }
+  }
+  .tl-badge.act.add { background: var(--primary-bg); color: var(--primary); border-color: var(--primary-border); }
+  .tl-badge.act.mk { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+  .tl-badge.act.move { background: #f5f3ff; color: #6d28d9; border-color: #c4b5fd; }
+  @media (prefers-color-scheme: dark) {
+    .tl-badge.act.move { background: #2e1065; color: #ddd6fe; border-color: #7c3aed; }
+  }
+  .tl-badge.act.del { background: var(--absent-bg); color: var(--absent); border-color: var(--absent-border); }
+  .tl-badge.act.abs { background: var(--absent-bg); color: var(--absent); border-color: var(--absent-border); }
+  .tl-badge.act.walk { background: #fef3c7; color: #b45309; border-color: #f59e0b; }
+  @media (prefers-color-scheme: dark) {
+    .tl-badge.act.walk { background: #3a2c07; color: #fbbf24; border-color: #b45309; }
+  }
+  .tl-title { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+  .tl-detail { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
+  .tl-empty {
+    background: var(--card);
+    border: 1px dashed var(--border);
+    border-radius: 14px;
+    padding: 26px 16px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  /* ===== 웹앱 추가분: 로그인 게이트 · 상태 바 · 토스트 · 하단 정보 ===== */
+  #gate {
+    position: fixed; inset: 0; z-index: 200;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg); padding: 24px calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
+  }
+  #gate.hide { display: none; }
+  .gate-card {
+    width: 100%; max-width: 360px; text-align: center;
+    background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+    padding: 30px 22px; box-shadow: 0 12px 34px -16px rgba(0,0,0,.35);
+  }
+  .gate-logo { font-size: 44px; line-height: 1; }
+  .gate-title { margin: 10px 0 2px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+  .gate-sub { margin: 0 0 22px; color: var(--muted); font-size: 14px; }
+  .gate-btn {
+    width: 100%; padding: 15px 16px; border-radius: 12px; cursor: pointer;
+    border: 1px solid var(--primary-border); background: var(--primary); color: #fff;
+    font-size: 16px; font-weight: 700; font-family: inherit;
+  }
+  .gate-btn:disabled { opacity: .55; cursor: default; }
+  .gate-msg { margin: 14px 0 0; font-size: 13px; color: var(--muted); min-height: 18px; white-space: pre-line; }
+  .gate-msg.err { color: var(--absent); }
+  .gate-small { margin: 10px 0 0; font-size: 12px; color: var(--muted); white-space: pre-line; }
+  #netbar {
+    position: fixed; left: 0; right: 0; top: 0; z-index: 210;
+    background: #b45309; color: #fff; font-size: 12px; font-weight: 600;
+    padding: 5px 12px; text-align: center;
+  }
+  #toast {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(26px + env(safe-area-inset-bottom)); z-index: 220;
+    background: #111827; color: #fff; font-size: 13px; line-height: 1.45;
+    padding: 10px 16px; border-radius: 14px; max-width: min(92vw, 460px); text-align: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,.32);
+  }
+  #toast.warn { background: #92400e; }
+  .sheet-send.busy { opacity: .6; pointer-events: none; }
+  .sheet-info { font-size: 11px; color: var(--muted); margin-left: 6px; }
+  .app-foot {
+    display: none; align-items: center; justify-content: center; gap: 6px;
+    flex-wrap: wrap; margin-top: 22px; padding-top: 12px;
+    border-top: 1px solid var(--border); color: var(--muted); font-size: 11px;
+  }
+  .app-foot a { color: var(--muted); text-decoration: underline; }
+</style>
+</head>
+<body>
+<!-- 로그인 게이트: 로그인 전에는 원생 이름·노선이 화면에 나오지 않는다 -->
+<div id="gate">
+  <div class="gate-card">
+    <div class="gate-logo">🏸</div>
+    <h1 class="gate-title">테크민턴 출석부</h1>
+    <p class="gate-sub">출석 · 차량 운행</p>
+    <button class="gate-btn" id="gateBtn" type="button">테크민턴 계정으로 로그인</button>
+    <p class="gate-msg" id="gateMsg">허용된 테크민턴 계정으로만 열립니다.</p>
+    <p class="gate-small" id="gateSmall">처음 한 번만 로그인하면 이 기기에서는 다시 묻지 않습니다.</p>
+  </div>
+</div>
+<div id="netbar" hidden></div>
+<div id="toast" hidden></div>
+<div class="app" id="app" style="display:none;">
+<div class="wrap">
+  <header>
+    <div class="brand">🏸 테크민턴 출석부 차량 운행</div>
+    <div class="tabs">
+      <button class="tab-btn" id="tabToday" onclick="switchTab('today')">오늘 출석</button>
+      <button class="tab-btn active" id="tabShuttle" onclick="switchTab('shuttle')">차량 운행</button>
+      <button class="tab-btn" id="tabMonthly" onclick="switchTab('monthly')">월별 현황</button>
+      <button class="tab-btn" id="tabHistory" onclick="switchTab('history')">변경 이력</button>
+    </div>
+  </header>
+
+  <section id="viewToday" style="display:none;">
+    <div class="toolbar">
+      <div class="date-nav">
+        <button class="icon-btn" onclick="shiftDate(-1)">◀</button>
+        <div class="date-label" id="dateLabel"></div>
+        <button class="icon-btn" onclick="shiftDate(1)">▶</button>
+        <button class="icon-btn" onclick="goToday()">오늘</button>
+      </div>
+      <div class="controls">
+        <button class="pill-toggle" id="btnHideDone" onclick="toggleHideDone()">미체크만 보기</button>
+        <button class="pill-toggle" id="btnShowAll" onclick="toggleShowAll()">전체 원생 보기</button>
+        <a class="sheet-send" id="sheetSendBtn" href="#" onclick="sendToSheet(event)">📤 시트 보내기</a>
+        <span class="sheet-info" id="sheetInfo"></span>
+      </div>
+    </div>
+
+    <div class="stats-bar" id="statsBar"></div>
+    <div class="hint">이름 카드를 <b>1번 누르면 출석(초록)</b>, <b>2번 누르면 결석(빨강)</b>, 3번 누르면 해제됩니다.</div>
+    <div class="sessions" id="sessionsGrid"></div>
+  </section>
+
+  <section id="viewMonthly" style="display:none;">
+    <div class="toolbar">
+      <div class="date-nav">
+        <button class="icon-btn" onclick="shiftMonth(-1)">◀</button>
+        <div class="date-label" id="monthLabel"></div>
+        <button class="icon-btn" onclick="shiftMonth(1)">▶</button>
+      </div>
+      <div class="stats-bar" id="monthlyStats" style="margin:0;"></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>이름</th>
+            <th>부/반</th>
+            <th class="num">출석</th>
+            <th class="num">보강</th>
+            <th class="num">결석</th>
+            <th>날짜별 기록</th>
+          </tr>
+        </thead>
+        <tbody id="monthlyBody"></tbody>
+      </table>
+    </div>
+    <div class="actions-row">
+      <a class="action-link primary" href="#" onclick="copyMonthCsv(event)">📋 이번 달 CSV 복사</a>
+      <a class="action-link" id="csvLink" href="#" onclick="downloadCSV(event)">CSV 파일로 저장</a>
+    </div>
+  </section>
+
+  <section id="viewHistory" style="display:none;">
+    <div class="toolbar">
+      <div class="date-nav">
+        <button class="icon-btn" onclick="shiftTlMonth(-1)">◀</button>
+        <div class="date-label" id="tlMonthLabel"></div>
+        <button class="icon-btn" onclick="shiftTlMonth(1)">▶</button>
+      </div>
+      <div class="stats-bar" id="tlStats" style="margin:0;"></div>
+    </div>
+    <div class="tl-filters">
+      <div class="tl-chips">
+        <button class="pill-toggle on" id="tlFiltRoster" onclick="setTlFilter('roster')">명단·보강</button>
+        <button class="pill-toggle" id="tlFiltAll" onclick="setTlFilter('all')">전체</button>
+        <button class="pill-toggle" id="tlFiltAtt" onclick="setTlFilter('attendance')">출결·차량</button>
+      </div>
+      <input class="tl-search" id="tlSearch" type="text" placeholder="이름 검색" oninput="onTlSearch()">
+    </div>
+    <div class="tl-hint">앱에서 바꾼 명단·보강·출결 기록이 시간순으로 자동 쌓입니다. <b>전체</b>를 누르면 차량 탑승·결석 체크까지 보입니다.</div>
+    <div id="tlBody"></div>
+  </section>
+
+  <section id="viewShuttle">
+    <div class="toolbar">
+      <div class="date-nav">
+        <button class="icon-btn" onclick="shiftDate(-1)">◀</button>
+        <div class="date-label" id="shDateLabel"></div>
+        <button class="icon-btn" onclick="shiftDate(1)">▶</button>
+        <button class="icon-btn" onclick="goToday()">오늘</button>
+      </div>
+    </div>
+    <div class="sh-flex-bar" id="shFlexBar" style="display:none;">
+      <div class="sh-flex-title" id="shFlexTitle">🔵 유동 학생 · 오늘 탑승 부</div>
+      <div class="sh-flex-btns">
+        <button class="sh-flex-btn" id="shFlxNone" onclick="setShFlex('')">미정</button>
+        <button class="sh-flex-btn" id="shFlx1" onclick="setShFlex('1')">1부 확정</button>
+        <button class="sh-flex-btn" id="shFlx2" onclick="setShFlex('2')">2부 확정</button>
+      </div>
+    </div>
+    <div class="hint"><b>1번: 탑승·하차(초록)</b> → <b>2번: 결석(빨강)</b> → <b>3번: 자차(노랑)</b> → <b>4번: 도보(청록)</b> → 5번: 해제<br>지난 날짜 기록도 지워지지 않고 그대로 남습니다(◀로 확인).<br>명단 오른쪽 <b>✕</b>를 누르면 같은 요일 명단에서 계속 빠집니다.</div>
+    <div id="shStopsContainer"></div>
+  </section>
+
+  <div class="app-foot" id="appFoot">
+    <span id="footEmail"></span>
+    <span>·</span>
+    <a href="#" onclick="doSignOut(event)">로그아웃</a>
+    <span>·</span>
+    <span id="footVer"></span>
+  </div>
+</div>
+</div>
+
+<div class="modal-backdrop" id="shMkModal" onclick="if(event.target===this)closeShMkModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <span id="shMkModalTitle">차량 보강 추가</span>
+      <button class="icon-btn" onclick="closeShMkModal()">✕</button>
+    </div>
+    <div class="sh-type-toggle">
+      <button class="sh-type-btn on" id="shTypePick" onclick="setShMkType('pick')">승차 보강</button>
+      <button class="sh-type-btn" id="shTypeDrop" onclick="setShMkType('drop')">하차 보강</button>
+    </div>
+    <div class="sh-mode-toggle">
+      <button class="sh-mode-btn on" id="shModeDay" onclick="setShMkMode('day')">오늘만 보강</button>
+      <button class="sh-mode-btn" id="shModePerm" onclick="setShMkMode('perm')">계속 유지(고정)</button>
+    </div>
+    <div class="sh-mode-note" id="shModeNote">선택한 날짜에만 표시되고 다음 날 정리됩니다.</div>
+    <input class="modal-search" id="shMkSearch" type="text" placeholder="학생 이름 검색..." oninput="renderShMkList()">
+    <div class="modal-list" id="shMkList"></div>
+    <div class="sh-mk-manual">
+      <button class="sh-mk-manual-btn" id="shMkManualBtn" onclick="toggleShMkManual()">목록에 없는 학생 직접 입력</button>
+      <div id="shMkManualBox" style="display:none;">
+        <input class="modal-search" id="shMkNameInput" type="text" placeholder="학생 이름 입력 (예: 홍길동7)" onkeydown="if(event.key==='Enter')saveShMk()">
+        <button class="sh-mk-save" onclick="saveShMk()">직접 입력한 이름 추가</button>
+      </div>
+    </div>
+    <div class="sh-mk-foot">
+      <span class="sh-mk-added" id="shMkAddedInfo">학생을 누르면 바로 추가됩니다.</span>
+      <button class="sh-mk-done" onclick="closeShMkModal()">완료</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="makeupModal" onclick="if(event.target===this)closeMakeupModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <span id="makeupModalTitle">보강 학생 추가</span>
+      <button class="icon-btn" onclick="closeMakeupModal()">✕</button>
+    </div>
+    <div class="sh-mode-toggle tri">
+      <button class="sh-mode-btn on" id="attModeMove" onclick="setAttMkMode('move')">오늘만 이동</button>
+      <button class="sh-mode-btn" id="attModeAdd" onclick="setAttMkMode('add')">추가 수업</button>
+      <button class="sh-mode-btn" id="attModePerm" onclick="setAttMkMode('perm')">고정 이동</button>
+    </div>
+    <div class="sh-mode-note" id="attModeNote">이 날짜 하루만 원래 부 명단에서 뺍니다. 다음 주 같은 요일은 원래 부 그대로입니다.</div>
+    <input class="modal-search" id="makeupSearch" type="text" placeholder="학생 이름 검색..." oninput="renderMakeupList()" />
+    <div class="modal-list" id="makeupList"></div>
+  </div>
+</div>
+
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-auth-compat.js"></script>
+<script src="vendor/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="store.js"></script>
+<script>
+var STUDENTS = [];        /* 로그인 뒤 attendance/roster 에서 채운다 */
+var SHUTTLE_ROUTES = {};  /* 로그인 뒤 attendance/roster/routes 에서 채운다 */
+const SESSIONS = [
+  { key: "5시 30분", label: "1부 · 5시 30분" },
+  { key: "7시", label: "2부 · 7시" },
+  { key: "8시 30분", label: "3부 · 8시 30분" }
+];
+const DAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
+
+let currentDate = getTodayStr();
+let currentMonth = currentDate.slice(0, 7);
+let hideDone = false;
+let showAll = false;
+// 앱을 열면 차량 운행 명단부터 보여 준다.
+let activeTab = "shuttle";
+
+function getTodayStr() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+// --- 마지막 보던 위치(스크롤·부) 오늘 하루만 기억 ---
+// 차량 운행·오늘 출석 각각 `ui:scroll:shuttle` / `ui:scroll:today` 에
+// { date, y, s } 형태로 저장한다. 저장된 date가 오늘이 아니면 무시하고
+// 1부(맨 위)부터 연다. 기존 att: / sh: / makeup: 값은 건드리지 않는다.
+const UI_SCROLL_TABS = ["shuttle", "today"];
+function uiScrollKey(tab) { return `ui:scroll:${tab}`; }
+let scrollRestoring = false;
+let lastUiScrollSaved = { shuttle: "", today: "" };
+// 실제 스크롤은 루트(document)가 아니라 .app 컨테이너가 맡는다(iOS 흰 화면 번쩍임 방지).
+// 스크롤 위치 저장·복원은 반드시 이 컨테이너의 scrollTop 을 읽고 쓴다.
+function appScroller() { return document.getElementById("app"); }
+function getScrollTop() {
+  const el = appScroller();
+  if (el) return Math.max(0, Math.round(el.scrollTop || 0));
+  return Math.max(0, Math.round(window.scrollY || window.pageYOffset || 0));
+}
+function setScrollTop(y) {
+  const el = appScroller();
+  if (el) { el.scrollTop = Math.max(0, y || 0); return; }
+  window.scrollTo(0, Math.max(0, y || 0));
+}
+function getScrollMaxTop() {
+  const el = appScroller();
+  if (el) return Math.max(0, (el.scrollHeight || 0) - (el.clientHeight || 0));
+  return Math.max(0, (document.documentElement.scrollHeight || 0) - (window.innerHeight || 0));
+}
+function parseUiScroll(tab) {
+  try {
+    const v = JSON.parse(LS.getItem(uiScrollKey(tab)) || "null");
+    return (v && typeof v === "object") ? v : null;
+  } catch { return null; }
+}
+function readUiScroll(tab) {
+  const v = parseUiScroll(tab);
+  if (!v) return null;
+  if (v.date !== getTodayStr()) {
+    // 날짜가 지난 저장값은 지우고 무시한다.
+    LS.removeItem(uiScrollKey(tab));
+    return null;
+  }
+  const y = Number(v.y);
+  if (!isFinite(y) || y < 0) return null;
+  return { date: v.date, y: Math.round(y), s: v.s };
+}
+function cleanupStaleUiScroll() {
+  UI_SCROLL_TABS.forEach(tab => {
+    const v = parseUiScroll(tab);
+    if (!v || v.date !== getTodayStr()) LS.removeItem(uiScrollKey(tab));
+  });
+}
+function saveUiScroll() {
+  if (scrollRestoring) return;
+  if (UI_SCROLL_TABS.indexOf(activeTab) < 0) return;
+  if (currentDate !== getTodayStr()) return; // 다른 날짜를 보는 중에는 저장하지 않는다
+  const y = getScrollTop();
+  const s = activeTab === "shuttle" ? String(shSess) : "";
+  const sig = `${y}|${s}`;
+  if (lastUiScrollSaved[activeTab] === sig) return; // 같은 위치면 다시 쓰지 않는다
+  lastUiScrollSaved[activeTab] = sig;
+  const obj = { date: getTodayStr(), y: y };
+  if (s) obj.s = Number(s);
+  LS.setItem(uiScrollKey(activeTab), JSON.stringify(obj));
+}
+let scrollSaveTimer = null;
+function scheduleSaveUiScroll() {
+  if (scrollSaveTimer) clearTimeout(scrollSaveTimer);
+  scrollSaveTimer = setTimeout(() => { scrollSaveTimer = null; saveUiScroll(); }, 350);
+}
+function restoreUiScroll(tab) {
+  if (UI_SCROLL_TABS.indexOf(tab) < 0) { setScrollTop(0); return; }
+  const v = (currentDate === getTodayStr()) ? readUiScroll(tab) : null;
+  const target = v ? v.y : 0;
+  scrollRestoring = true;
+  let tries = 0;
+  const step = () => {
+    setScrollTop(Math.min(target, getScrollMaxTop()));
+    tries++;
+    if (tries < 4) { requestAnimationFrame(step); return; }
+    lastUiScrollSaved[tab] = `${getScrollTop()}|${tab === "shuttle" ? String(shSess) : ""}`;
+    scrollRestoring = false;
+  };
+  requestAnimationFrame(step);
+}
+
+// 지난 날짜 기록 보존 정책 (2026-12-07 변경)
+// 차량 운행(sh:st: / sh:abs: / sh:flex: / sh:mk: / sh:auto: / sh:autoAtt: ...),
+// 출석부(att:), 수업 보강(makeup:)은 모두 날짜별 키(`${dateStr}`)로 따로 저장된다.
+// 날짜가 지나도 지우지 않고 그대로 남겨, `<`로 지난 날짜를 열면 그날의
+// 탑승(O)·자차(W)·결석(A)·보강 기록을 다시 확인할 수 있게 한다.
+// 화면 스크롤·부 위치(ui:scroll:*)만 오늘이 아니면 초기화한다(cleanupStaleUiScroll).
+
+function getStudentTime(s, dayKor) {
+  return (s.dayTimes && s.dayTimes[dayKor]) ? s.dayTimes[dayKor] : s.time;
+}
+
+function getDayKor(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return DAY_NAMES[new Date(y, m - 1, d).getDay()];
+}
+
+function keyFor(dateStr, id) {
+  return `att:${dateStr}:${id}`;
+}
+
+function makeupKey(dateStr, id) {
+  return `makeup:${dateStr}:${id}`;
+}
+
+function getMakeupSession(dateStr, id) {
+  return LS.getItem(makeupKey(dateStr, id)) || "";
+}
+// --- 하루에 여러 부를 더 들을 때(추가 수업) ---
+// `makeup:날짜:ID` 는 첫 보강 부(예전 키 그대로), 그 밖의 부는 `att:mkSet:날짜:ID` 배열에 둔다.
+function mkAddKey(dateStr, id) { return `att:mkSet:${dateStr}:${id}`; }
+function getMakeupExtra(dateStr, id) {
+  try {
+    const v = JSON.parse(LS.getItem(mkAddKey(dateStr, id)) || "[]");
+    return Array.isArray(v) ? v.filter(k => SESSIONS.some(x => x.key === k)) : [];
+  } catch { return []; }
+}
+function getAllMakeupSessions(dateStr, id) {
+  const out = [];
+  const first = getMakeupSession(dateStr, id);
+  if (first) out.push(first);
+  getMakeupExtra(dateStr, id).forEach(k => { if (out.indexOf(k) < 0) out.push(k); });
+  return out;
+}
+function setMakeupSessions(dateStr, id, arr) {
+  const uniq = [];
+  (arr || []).forEach(k => { if (k && SESSIONS.some(x => x.key === k) && uniq.indexOf(k) < 0) uniq.push(k); });
+  if (uniq.length) LS.setItem(makeupKey(dateStr, id), uniq[0]);
+  else LS.removeItem(makeupKey(dateStr, id));
+  if (uniq.length > 1) LS.setItem(mkAddKey(dateStr, id), JSON.stringify(uniq.slice(1)));
+  else LS.removeItem(mkAddKey(dateStr, id));
+}
+function removeMakeupSession(dateStr, id, sessKey) {
+  setMakeupSessions(dateStr, id, getAllMakeupSessions(dateStr, id).filter(k => k !== sessKey));
+}
+
+let modalSessKey = "";
+let attMkMode = "move"; // "move" = 오늘만 이동, "add" = 추가 수업, "perm" = 고정 이동
+let attDelPending = "";
+let attMovePending = "";
+
+// --- 오늘 출석부: 요일별 고정 추가 / 제외 ---
+function attPermAddKey(dayKor, sess) { return `att:permAdd:${dayKor}:${sess}`; }
+function attPermDelKey(dayKor, sess) { return `att:permDel:${dayKor}:${sess}`; }
+function attParseIds(key) {
+  try {
+    const v = JSON.parse(LS.getItem(key) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch { return []; }
+}
+// 고정 추가 명단은 {id, addedDate: 추가한 날짜} 형태로 저장한다.
+// 예전에 id 문자열만 저장해 둔 값은 addedDate 없이(id만) 읽어서 배지를 붙이지 않는다.
+function attParsePermEntries(key) {
+  try {
+    const v = JSON.parse(LS.getItem(key) || "[]");
+    if (!Array.isArray(v)) return [];
+    return v.map(x => typeof x === "string" ? { id: x, addedDate: "" }
+      : (x && typeof x === "object" && x.id ? { id: x.id, addedDate: x.addedDate || "" } : null))
+      .filter(Boolean);
+  } catch { return []; }
+}
+function getAttPermEntries(dayKor, sess) { return attParsePermEntries(attPermAddKey(dayKor, sess)); }
+function setAttPermEntries(dayKor, sess, arr) {
+  const k = attPermAddKey(dayKor, sess);
+  if (!arr || arr.length === 0) LS.removeItem(k);
+  else LS.setItem(k, JSON.stringify(arr));
+}
+function getAttPermAdd(dayKor, sess) { return getAttPermEntries(dayKor, sess).map(e => e.id); }
+function addAttPermEntry(dayKor, sess, id) {
+  const arr = getAttPermEntries(dayKor, sess);
+  if (!arr.some(e => e.id === id)) arr.push({ id, addedDate: currentDate });
+  setAttPermEntries(dayKor, sess, arr);
+}
+function removeAttPermEntry(dayKor, sess, id) {
+  setAttPermEntries(dayKor, sess, getAttPermEntries(dayKor, sess).filter(e => e.id !== id));
+}
+function getAttPermDel(dayKor, sess) { return attParseIds(attPermDelKey(dayKor, sess)); }
+function setAttPermDel(dayKor, sess, arr) {
+  const k = attPermDelKey(dayKor, sess);
+  if (!arr || arr.length === 0) LS.removeItem(k);
+  else LS.setItem(k, JSON.stringify(arr));
+}
+function addAttPermDel(dayKor, sess, id) {
+  const arr = getAttPermDel(dayKor, sess);
+  if (!arr.includes(id)) { arr.push(id); setAttPermDel(dayKor, sess, arr); }
+}
+function removeAttPermDel(dayKor, sess, id) {
+  setAttPermDel(dayKor, sess, getAttPermDel(dayKor, sess).filter(x => x !== id));
+}
+function sessIndexOfKey(key) {
+  const i = SESSIONS.findIndex(s => s.key === key);
+  return i < 0 ? 0 : i + 1;
+}
+function sessLabelOf(key) {
+  const s = SESSIONS.find(x => x.key === key);
+  return s ? s.label : String(key || "");
+}
+// 그 날짜에 이 원생이 오늘 출석부 상 어느 부에 나오는지(정규·보강·고정 순)
+function attStudentSessions(dateStr, s) {
+  if (!s) return [];
+  const dayKor = getDayKor(dateStr);
+  const out = [];
+  SESSIONS.forEach(sess => {
+    const del = getAttPermDel(dayKor, sess.key).includes(s.id);
+    const isReg = s.days.includes(dayKor) && getStudentTime(s, dayKor) === sess.key && !del
+      && !isDayHidden(dateStr, s, sess.key);
+    const isMk = getAllMakeupSessions(dateStr, s.id).indexOf(sess.key) >= 0;
+    const isPerm = !del && getAttPermAdd(dayKor, sess.key).includes(s.id);
+    if (isReg) out.push({ key: sess.key, label: sess.label, kind: "reg" });
+    else if (isMk) out.push({ key: sess.key, label: sess.label, kind: "mk" });
+    else if (isPerm) out.push({ key: sess.key, label: sess.label, kind: "perm" });
+  });
+  return out;
+}
+function attStudentWhereText(dateStr, s) {
+  const arr = attStudentSessions(dateStr, s);
+  const parts = [];
+  if (arr.length) parts.push(arr.map(x => x.label.split(" · ")[0]).join("·"));
+  if (s && s.level) parts.push(s.level);
+  if (arr.some(x => x.kind === "mk")) parts.push("보강");
+  return parts.join(" · ");
+}
+// 그 요일·그 부에 원래 속해 있는 원생인가 (정규 수업 또는 고정 추가)
+function attBelongsTo(s, dayKor, sess) {
+  if (s.days.includes(dayKor) && getStudentTime(s, dayKor) === sess) return true;
+  return getAttPermAdd(dayKor, sess).includes(s.id);
+}
+
+function openMakeupModal(sessKey, sessLabel) {
+  modalSessKey = sessKey;
+  document.getElementById("makeupModalTitle").textContent = `보강 추가 · ${sessLabel}`;
+  document.getElementById("makeupSearch").value = "";
+  attMkMode = "move";
+  setAttMkMode(attMkMode);
+  renderMakeupList();
+  document.getElementById("makeupModal").classList.add("open");
+}
+
+function closeMakeupModal() {
+  document.getElementById("makeupModal").classList.remove("open");
+}
+
+function setAttMkMode(m) {
+  attMkMode = m;
+  document.getElementById("attModeMove").classList.toggle("on", m === "move");
+  document.getElementById("attModeAdd").classList.toggle("on", m === "add");
+  document.getElementById("attModePerm").classList.toggle("on", m === "perm");
+  const dayKor = getDayKor(currentDate);
+  const sessTxt = sessLabelOf(modalSessKey).split(" · ")[0];
+  const note = document.getElementById("attModeNote");
+  if (m === "perm") {
+    note.textContent = `매주 ${dayKor}요일 · ${sessTxt} 명단으로 옮깁니다(차량 명단도 함께).`;
+  } else if (m === "add") {
+    note.textContent = `원래 부 명단은 그대로 두고 ${sessTxt}에도 추가합니다. 부마다 따로 출석·결석을 체크합니다.`;
+  } else {
+    note.textContent = `이 날짜 하루만 원래 부 명단에서 빼고 ${sessTxt}에 넣습니다. 다음 주 같은 요일은 원래 부 그대로입니다.`;
+  }
+  renderMakeupList();
+}
+
+function renderMakeupList() {
+  const q = document.getElementById("makeupSearch").value.trim().toLowerCase();
+  const dayKor = getDayKor(currentDate);
+  const listEl = document.getElementById("makeupList");
+  listEl.innerHTML = "";
+  const delIds = new Set(getAttPermDel(dayKor, modalSessKey));
+  const permIds = new Set(getAttPermAdd(dayKor, modalSessKey));
+  const rows = STUDENTS.map(s => {
+    const isRegularHere = s.days.includes(dayKor) && getStudentTime(s, dayKor) === modalSessKey;
+    const isMakeupHere = getAllMakeupSessions(currentDate, s.id).indexOf(modalSessKey) >= 0;
+    const isPermHere = permIds.has(s.id) && !delIds.has(s.id);
+    const restore = delIds.has(s.id) && (isRegularHere || permIds.has(s.id));
+    return { s, restore, hidden: !restore && (isRegularHere || isMakeupHere || isPermHere) };
+  }).filter(x => {
+    if (x.hidden) return false;
+    if (!q) return true;
+    return x.s.name.toLowerCase().includes(q);
+  }).sort((a, b) => a.s.name.localeCompare(b.s.name, "ko"));
+  if (rows.length === 0) {
+    listEl.innerHTML = '<div class="empty">추가할 수 있는 학생이 없습니다.</div>';
+    return;
+  }
+  rows.forEach(({ s, restore }) => {
+    const btn = document.createElement("button");
+    btn.className = "modal-item";
+    btn.onclick = () => addMakeup(s.id, modalSessKey);
+    btn.innerHTML = `<span><b>${s.name}</b> <small>${s.level || "-"}${restore ? " · 빼둔 원생" : ""}</small></span><small>${s.days.join("·")} ${s.time}</small>`;
+    listEl.appendChild(btn);
+  });
+}
+
+function addMakeup(id, sessKey) {
+  const dayKor = getDayKor(currentDate);
+  const s = STUDENTS.find(x => x.id === id);
+  if (!s) return;
+  const delHere = getAttPermDel(dayKor, sessKey).includes(id);
+  const belongsHere = attBelongsTo(s, dayKor, sessKey);
+  if (delHere && belongsHere) {
+    // 뼈 두었던 원생을 다시 넣으면 원래 자리로 돌리고 차량 운행도 되돌린다.
+    removeAttPermDel(dayKor, sessKey, id);
+    shRestoreStudentSession(dayKor, s, sessIndexOfKey(sessKey));
+    logTimelineNow({
+      cat: "roster", source: "출석부", action: "복구",
+      title: `${s.name} ${sessLabelOf(sessKey)} 명단 복구`,
+      detail: `매주 ${dayKor}요일 다시 표시 · 차량 운행도 원래 자리로 복구`
+    });
+    closeMakeupModal();
+    renderToday();
+    return;
+  }
+  if (attMkMode === "perm") {
+    addAttPerm(id, sessKey);
+  } else {
+    const home = attHomeSessKey(currentDate, s);
+    const moved = attMkMode === "move" && home && home !== sessKey;
+    setMakeupSessions(currentDate, id, getAllMakeupSessions(currentDate, id).concat([sessKey]));
+    if (moved) {
+      // 오늘만 이동: 그 날짜만 원래 부 명단에서 숨긴다. 영구 제외(att:permDel)가 아니다.
+      LS.setItem(attDayMoveKey(currentDate, id), home);
+      LS.removeItem(attDayAddKey(currentDate, id));
+    } else {
+      // 추가 수업: 원래 부 명단은 그대로 두고 이 부에도 넣는다.
+      LS.removeItem(attDayMoveKey(currentDate, id));
+      LS.setItem(attDayAddKey(currentDate, id), "1");
+    }
+    setSessStatus(currentDate, id, sessKey, "P");
+    const shNote = linkAttMakeupToShuttle(id, sessKey);
+    const fromTxt = (home && home !== sessKey) ? sessLabelOf(home).split(" · ")[0] + " → " : "";
+    logTimelineNow({
+      cat: "roster", source: "출석부", action: moved ? "오늘만 이동" : "추가 수업",
+      title: `${s.name} ${fromTxt}${sessLabelOf(sessKey).split(" · ")[0]}`,
+      detail: [
+        `${currentDate} 하루만`,
+        moved ? "원래 부는 오늘만 숨김(다음 주 같은 요일은 원래 부)" : "원래 부 그대로 · 부마다 따로 체크",
+        shNote
+      ].filter(Boolean).join(" · ")
+    });
+  }
+  closeMakeupModal();
+  renderToday();
+}
+
+// 출석부 고정 추가: 같은 요일 다른 부에 있던 원생이면 부 이동으로 처리한다.
+function addAttPerm(id, sessKey) {
+  const dayKor = getDayKor(currentDate);
+  const s = STUDENTS.find(x => x.id === id);
+  if (!s) return;
+  const oldKeys = SESSIONS
+    .filter(x => x.key !== sessKey && attBelongsTo(s, dayKor, x.key))
+    .map(x => x.key);
+  removeAttPermDel(dayKor, sessKey, id);
+  addAttPermEntry(dayKor, sessKey, id);
+  oldKeys.forEach(k => addAttPermDel(dayKor, k, id));
+  const newNum = sessIndexOfKey(sessKey);
+  if (oldKeys.length) {
+    shMoveStudentSession(dayKor, s, sessIndexOfKey(oldKeys[0]), newNum);
+  } else {
+    shRestoreStudentSession(dayKor, s, newNum);
+  }
+  logTimelineNow({
+    cat: "roster", source: "출석부", action: oldKeys.length ? "부 이동" : "고정 추가",
+    title: oldKeys.length
+      ? `${s.name} ${oldKeys.map(sessLabelOf).map(x => x.split(" · ")[0]).join("·")} → ${sessLabelOf(sessKey).split(" · ")[0]}`
+      : `${s.name} ${sessLabelOf(sessKey)} 고정 추가`,
+    detail: `매주 ${dayKor}요일${oldKeys.length ? "" : " 계속 표시"} · 차량 운행 명단 연동`
+  });
+}
+
+function removeMakeup(e, id, sessKeyArg) {
+  if (e) e.stopPropagation();
+  const s = STUDENTS.find(x => x.id === id);
+  const list = getAllMakeupSessions(currentDate, id);
+  const sessKey = sessKeyArg && list.indexOf(sessKeyArg) >= 0 ? sessKeyArg : (list[0] || "");
+  const last = list.length <= 1;
+  removeMakeupSession(currentDate, id, sessKey);
+  const shN = last ? unlinkAttMakeupToShuttle(id) : 0;
+  if (last) clearDayMoveAdd(currentDate, id);
+  if (sessKey) setSessStatus(currentDate, id, sessKey, "");
+  // 이 날짜에 부별 기록이 하나도 남지 않으면 예전 단일값도 비운다.
+  if (!SESSIONS.some(x => LS.getItem(attSessStoreKey(currentDate, id, x.key)) !== null)) {
+    setStatus(currentDate, id, "");
+  }
+  logTimelineNow({
+    cat: "roster", source: "출석부", action: "삭제",
+    title: `${s ? s.name : id} ${sessLabelOf(sessKey)} 보강 삭제`,
+    detail: [`${currentDate} 보강 기록 삭제`, shN ? `차량 보강 ${shN}칸도 함께 정리` : ""].filter(Boolean).join(" · ")
+  });
+  renderToday();
+}
+
+// 출석부 카드에서 바로 지우기 / 부 이동
+function askAttDel(e, sessKey, id, kind) {
+  if (e) e.stopPropagation();
+  attMovePending = "";
+  if (kind === "mk") { deleteAttStudent(sessKey, id, kind); return; }
+  attDelPending = `${sessKey}|${id}`;
+  renderToday();
+}
+function cancelAttDel(e) {
+  if (e) e.stopPropagation();
+  attDelPending = "";
+  renderToday();
+}
+function confirmAttDel(e, sessKey, id) {
+  if (e) e.stopPropagation();
+  attDelPending = "";
+  deleteAttStudent(sessKey, id, "auto");
+}
+function deleteAttStudent(sessKey, id, kind) {
+  const dayKor = getDayKor(currentDate);
+  const s = STUDENTS.find(x => x.id === id);
+  if (kind === "mk") { removeMakeup(null, id, sessKey); return; }
+  addAttPermDel(dayKor, sessKey, id);
+  removeAttPermEntry(dayKor, sessKey, id);
+  // 차량 운행에서도 이 요일·이 부 명단에서 뼈진다(다음 주 같은 요일까지 유지).
+  if (s) shRemoveStudentSession(dayKor, s, sessIndexOfKey(sessKey));
+  logTimelineNow({
+    cat: "roster", source: "출석부", action: "삭제",
+    title: `${s ? s.name : id} ${sessLabelOf(sessKey)} 명단에서 삭제`,
+    detail: `매주 ${dayKor}요일 계속 제외 · 차량 운행 명단에서도 제외`
+  });
+  attDelPending = "";
+  renderToday();
+}
+function askAttMove(e, sessKey, id) {
+  if (e) e.stopPropagation();
+  attDelPending = "";
+  const key = `${sessKey}|${id}`;
+  attMovePending = attMovePending === key ? "" : key;
+  renderToday();
+}
+function doAttMove(e, fromKey, toKey, id) {
+  if (e) e.stopPropagation();
+  const dayKor = getDayKor(currentDate);
+  const s = STUDENTS.find(x => x.id === id);
+  if (!s) return;
+  addAttPermDel(dayKor, fromKey, id);
+  removeAttPermEntry(dayKor, fromKey, id);
+  removeAttPermDel(dayKor, toKey, id);
+  addAttPermEntry(dayKor, toKey, id);
+  // 그 부에 오늘 보강으로 잡혀 있던 기록은 정리한다.
+  if (getAllMakeupSessions(currentDate, id).indexOf(fromKey) >= 0) {
+    removeMakeupSession(currentDate, id, fromKey);
+    if (!getAllMakeupSessions(currentDate, id).length) unlinkAttMakeupToShuttle(id);
+  }
+  attMovePending = "";
+  shMoveStudentSession(dayKor, s, sessIndexOfKey(fromKey), sessIndexOfKey(toKey));
+  logTimelineNow({
+    cat: "roster", source: "출석부", action: "부 이동",
+    title: `${s.name} ${sessLabelOf(fromKey).split(" · ")[0]} → ${sessLabelOf(toKey).split(" · ")[0]}`,
+    detail: `매주 ${dayKor}요일 · 차량 운행 승차·하차 명단도 함께 이동`
+  });
+  renderToday();
+}
+
+function getStatus(dateStr, id) {
+  return LS.getItem(keyFor(dateStr, id)) || "";
+}
+
+function setStatus(dateStr, id, val) {
+  const k = keyFor(dateStr, id);
+  if (!val) LS.removeItem(k);
+  else LS.setItem(k, val);
+}
+
+// --- 부별 독립 출결 (2026-12-12) ---
+// 같은 날 1·2·3부를 각각 따로 체크하도록 `att:날짜:학생ID:부번호`(1~3)에 저장한다.
+// 예전 단일값 `att:날짜:학생ID`는 그대로 읽고(호환) 요약값으로 함께 맞춰 둔다.
+function attSessNum(sessKey) {
+  const i = SESSIONS.findIndex(x => x.key === sessKey);
+  return i < 0 ? 0 : i + 1;
+}
+function attSessStoreKey(dateStr, id, sessKey) {
+  const n = attSessNum(sessKey);
+  return n ? `att:${dateStr}:${id}:${n}` : keyFor(dateStr, id);
+}
+// 그 요일에 원래(고정 이동 반영) 다니는 부
+function attHomeSessKey(dateStr, s) {
+  if (!s) return "";
+  return attEffectiveSessKey(s, getDayKor(dateStr));
+}
+// 예전 단일값이 어느 부 것인지: 그날 보강으로 온 부 → 원래 부
+function attLegacyOwnerSessKey(dateStr, s) {
+  if (!s) return "";
+  return getMakeupSession(dateStr, s.id) || attHomeSessKey(dateStr, s);
+}
+function getSessStatus(dateStr, id, sessKey) {
+  const n = attSessNum(sessKey);
+  if (!n) return getStatus(dateStr, id);
+  const v = LS.getItem(attSessStoreKey(dateStr, id, sessKey));
+  if (v !== null) return v;
+  // 부별 키(:1, :2, :3)가 하나라도 있으면 없는 부는 미체크("")다.
+  const hasAnySessKey = SESSIONS.some(x => LS.getItem(attSessStoreKey(dateStr, id, x.key)) !== null);
+  if (hasAnySessKey) return "";
+  const s = STUDENTS.find(x => x.id === id);
+  if (s && attLegacyOwnerSessKey(dateStr, s) === sessKey) return getStatus(dateStr, id);
+  return "";
+}
+function setSessStatus(dateStr, id, sessKey, val) {
+  const n = attSessNum(sessKey);
+  if (!n) { setStatus(dateStr, id, val); return; }
+  const k = attSessStoreKey(dateStr, id, sessKey);
+  if (!val) LS.removeItem(k);
+  else LS.setItem(k, val);
+  attSyncBaseStatus(dateStr, id);
+}
+// 예전 키(`att:날짜:학생ID`)를 부별 값의 요약으로 맞춘다(원래 부 값 우선, 없으면 출석 우선).
+// 지렌(@jilen1) 쪽처럼 예전 키를 읽는 곳이 있어 남겨 둔다.
+function attSyncBaseStatus(dateStr, id) {
+  const keys = SESSIONS.map(x => attSessStoreKey(dateStr, id, x.key));
+  if (!keys.some(k => LS.getItem(k) !== null)) {
+    setStatus(dateStr, id, "");
+    return;
+  }
+  const s = STUDENTS.find(x => x.id === id);
+  const home = s ? attHomeSessKey(dateStr, s) : "";
+  let val = home ? (LS.getItem(attSessStoreKey(dateStr, id, home)) || "") : "";
+  if (!val) {
+    const vals = keys.map(k => LS.getItem(k)).filter(v => v === "P" || v === "A");
+    val = vals.includes("P") ? "P" : (vals.length ? "A" : "");
+  }
+  setStatus(dateStr, id, val);
+}
+
+// --- 하루만 이동(att:dayMove) / 추가 수업(att:dayAdd) ---
+function attDayMoveKey(dateStr, id) { return `att:dayMove:${dateStr}:${id}`; }
+function attDayAddKey(dateStr, id) { return `att:dayAdd:${dateStr}:${id}`; }
+// 그 날짜·그 부에서 오늘 하루만 숨길 원생인가(오늘만 이동). 영구 제외(att:permDel)와 다르다.
+function isDayHidden(dateStr, s, sessKey) {
+  if (!s) return false;
+  const home = attHomeSessKey(dateStr, s);
+  if (!home || home !== sessKey) return false;
+  const mv = LS.getItem(attDayMoveKey(dateStr, s.id)) || "";
+  if (mv) return mv === sessKey;
+  const mks = getAllMakeupSessions(dateStr, s.id);
+  if (!mks.length || mks.indexOf(sessKey) >= 0) return false;
+  // 이동/추가를 고르기 전(2026-12-12 이전)에 넣은 보강은 '이동'으로 본다.
+  return !LS.getItem(attDayAddKey(dateStr, s.id));
+}
+function clearDayMoveAdd(dateStr, id) {
+  LS.removeItem(attDayMoveKey(dateStr, id));
+  LS.removeItem(attDayAddKey(dateStr, id));
+}
+
+function cycleStatus(id, sessKey) {
+  const dateStr = currentDate;
+  const cur = getSessStatus(dateStr, id, sessKey);
+  const next = cur === "" ? "P" : cur === "P" ? "A" : "";
+  setSessStatus(dateStr, id, sessKey, next);
+  const s = STUDENTS.find(x => x.id === id);
+  const who = s ? s.name : id;
+  const sessNum = attSessNum(sessKey);
+  let shFlags = 0;
+  if (next === "A") {
+    // 그 부에서 결석 → 같은 날짜 차량 운행 그 부 승차/하차만 결석
+    shFlags = linkAttAbsenceToShuttle(id, sessNum);
+  } else if (cur === "A") {
+    shFlags = unlinkAttAbsenceFromShuttle(id, sessNum);
+  }
+  // 5초 동안 유지된 최종 상태만 1줄 기록(연타 후 원래대로 돌아오면 기록 안 함)
+  queueCycleLog(`att|${dateStr}|${id}|${sessNum}`, cur, next, dateStr, (val) => {
+    const isA = val === "A";
+    return {
+      cat: "attendance", source: "출석부",
+      action: val === "P" ? "출석" : isA ? "결석" : "해제",
+      title: `${who} ${val === "P" ? "출석" : isA ? "결석" : "출석 해제"}`,
+      detail: [
+        sessKey ? sessLabelOf(sessKey).split(" · ")[0] : "",
+        attStudentWhereText(dateStr, s),
+        isA && shFlags > 0 ? `차량 승·하차 ${shFlags}칸 결석 자동 반영` : "",
+        !isA && cur === "A" && shFlags > 0 ? `차량 결석 ${shFlags}칸 해제` : ""
+      ].filter(Boolean).join(" · ")
+    };
+  });
+  renderToday();
+  saveUiScroll();
+}
+
+function shiftDate(delta) {
+  attDelPending = "";
+  attMovePending = "";
+  flushAllPendingLogs();
+  const [y, m, d] = currentDate.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + delta);
+  currentDate = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;
+  if (activeTab === "shuttle") renderShuttle();
+  else renderToday();
+  // 다른 날짜로 옮기면 항상 1부(맨 위)부터 보여 준다.
+  setScrollTop(0);
+}
+
+function goToday() {
+  attDelPending = "";
+  attMovePending = "";
+  flushAllPendingLogs();
+  currentDate = getTodayStr();
+  if (activeTab === "shuttle") renderShuttle();
+  else renderToday();
+  setScrollTop(0);
+}
+
+function toggleHideDone() {
+  hideDone = !hideDone;
+  document.getElementById("btnHideDone").classList.toggle("on", hideDone);
+  renderToday();
+}
+
+function toggleShowAll() {
+  showAll = !showAll;
+  document.getElementById("btnShowAll").classList.toggle("on", showAll);
+  renderToday();
+}
+
+function switchTab(tab) {
+  if (tab !== activeTab) saveUiScroll(); // 떠나기 전에 보던 위치를 저장
+  flushAllPendingLogs(); // 5초 대기 중인 순환 터치 기록을 탭을 떠나기 전에 확정
+  activeTab = tab;
+  document.getElementById("tabToday").classList.toggle("active", tab === "today");
+  document.getElementById("tabShuttle").classList.toggle("active", tab === "shuttle");
+  document.getElementById("tabMonthly").classList.toggle("active", tab === "monthly");
+  document.getElementById("tabHistory").classList.toggle("active", tab === "history");
+  document.getElementById("viewToday").style.display = tab === "today" ? "block" : "none";
+  document.getElementById("viewShuttle").style.display = tab === "shuttle" ? "block" : "none";
+  document.getElementById("viewMonthly").style.display = tab === "monthly" ? "block" : "none";
+  document.getElementById("viewHistory").style.display = tab === "history" ? "block" : "none";
+  // 탭을 누를 때마다 그 탭을 최신 localStorage 값으로 다시 그린다(3개 탭 양방향 동기화).
+  if (tab === "today") renderToday();
+  else if (tab === "shuttle") renderShuttle();
+  else if (tab === "monthly") renderMonthly();
+  else renderTimeline();
+  // 각 탭이 마지막으로 보던 자리로 돌아간다(월별 현황·변경 이력은 맨 위).
+  restoreUiScroll(tab);
+}
+
+function renderToday() {
+  if (window.LS && !LS.hasDate(currentDate)) {
+    const bar = document.getElementById("statsBar");
+    if (bar) bar.innerHTML = '<div class="stat-chip">불러오는 중…</div>';
+    LS.ensureDate(currentDate).then(function () { renderToday(); });
+    return;
+  }
+  const dayKor = getDayKor(currentDate);
+  document.getElementById("dateLabel").textContent = `${currentDate} (${dayKor})`;
+
+  const perSess = SESSIONS.map(sess => {
+    const delIds = new Set(getAttPermDel(dayKor, sess.key));
+    const regInSess = STUDENTS.filter(s => getStudentTime(s, dayKor) === sess.key
+      && (showAll || s.days.includes(dayKor))
+      && !delIds.has(s.id)
+      && !isDayHidden(currentDate, s, sess.key));
+    const permEntries = getAttPermEntries(dayKor, sess.key)
+      .filter(e => !delIds.has(e.id))
+      .map(e => ({ s: STUDENTS.find(x => x.id === e.id), addedDate: e.addedDate }))
+      .filter(x => x.s && !regInSess.some(r => r.id === x.s.id))
+      .filter(x => !isDayHidden(currentDate, x.s, sess.key));
+    const mkInSess = STUDENTS.filter(s => getAllMakeupSessions(currentDate, s.id).indexOf(sess.key) >= 0
+      && !regInSess.some(r => r.id === s.id)
+      && !permEntries.some(x => x.s.id === s.id));
+    const rows = [
+      ...regInSess.map(s => ({ s, kind: "reg" })),
+      ...permEntries.map(x => ({ s: x.s, kind: "perm", addedDate: x.addedDate })),
+      ...mkInSess.map(s => ({ s, kind: "mk" }))
+    ].sort((a, b) => a.s.name.localeCompare(b.s.name, "ko"));
+    return { sess, rows };
+  });
+
+  const uniq = new Map();   // 학생별 { p, a } — 여러 부를 다녀도 대상은 한 명으로 센다
+  let mkCount = 0, permCount = 0;
+  perSess.forEach(({ sess, rows }) => rows.forEach(({ s, kind, addedDate }) => {
+    if (!uniq.has(s.id)) {
+      uniq.set(s.id, { p: false, a: false });
+      if (kind === "mk") mkCount++;
+      else if (kind === "perm" && addedDate === currentDate) permCount++;
+    }
+    const st = getSessStatus(currentDate, s.id, sess.key);
+    const e = uniq.get(s.id);
+    if (st === "P") e.p = true;
+    else if (st === "A") e.a = true;
+  }));
+  let pCount = 0, aCount = 0, uCount = 0;
+  uniq.forEach(e => { if (e.p) pCount++; else if (e.a) aCount++; else uCount++; });
+
+  document.getElementById("statsBar").innerHTML = `
+    <div class="stat-chip">대상 ${uniq.size}명${mkCount ? ` (보강 ${mkCount})` : ""}${permCount ? ` (고정 ${permCount})` : ""}</div>
+    <div class="stat-chip present">출석 ${pCount}명</div>
+    <div class="stat-chip absent">결석 ${aCount}명</div>
+    <div class="stat-chip">미체크 ${uCount}명</div>
+  `;
+
+  const grid = document.getElementById("sessionsGrid");
+  grid.innerHTML = "";
+
+  perSess.forEach(({ sess, rows }) => {
+    const visible = hideDone ? rows.filter(r => getSessStatus(currentDate, r.s.id, sess.key) === "") : rows;
+    const doneInSess = rows.filter(r => getSessStatus(currentDate, r.s.id, sess.key) === "P").length;
+
+    const box = document.createElement("div");
+    box.className = "session-box";
+    box.innerHTML = `
+      <div class="session-head">
+        <div class="session-title">${sess.label}</div>
+        <div class="session-right">
+          <span class="session-count">${doneInSess} / ${rows.length}명 출석</span>
+          <button class="add-makeup-btn" onclick="openMakeupModal('${sess.key}', '${sess.label}')">+ 보강</button>
+        </div>
+      </div>
+    `;
+
+    if (visible.length === 0) {
+      const emp = document.createElement("div");
+      emp.className = "empty";
+      emp.textContent = rows.length === 0 ? "오늘 해당 수업 원생 없음" : "모두 체크 완료!";
+      box.appendChild(emp);
+    } else {
+      const g = document.createElement("div");
+      g.className = "grid";
+      visible.forEach(({ s, kind, addedDate }) => {
+        const st = getSessStatus(currentDate, s.id, sess.key);
+        const btn = document.createElement("button");
+        btn.className = "stu-card" + (st === "P" ? " present" : st === "A" ? " absent" : "");
+        btn.onclick = () => cycleStatus(s.id, sess.key);
+        const statusText = st === "P" ? "✓ 출석" : st === "A" ? "✕ 결석" : "미체크";
+        const gradeShort = (s.age.match(/\(([^)]+)\)/) || ["", ""])[1];
+        const tag = kind === "mk" ? '<span class="makeup-tag">보강</span>'
+          : kind === "perm" && addedDate === currentDate ? '<span class="makeup-tag perm">고정</span>' : "";
+        const cardKey = `${sess.key}|${s.id}`;
+        const isConfirm = attDelPending === cardKey;
+        const isMove = attMovePending === cardKey;
+        const ctrl = isConfirm
+          ? `<span class="stu-confirm"><span class="stu-confirm-del" onclick="confirmAttDel(event, '${sess.key}', '${s.id}')">삭제</span><span class="stu-confirm-cancel" onclick="cancelAttDel(event)">취소</span></span>`
+          : `<span class="stu-ctl"><span class="stu-move" title="부 이동" onclick="askAttMove(event, '${sess.key}', '${s.id}')">이동</span><span class="stu-del" title="명단에서 빼기" onclick="askAttDel(event, '${sess.key}', '${s.id}', '${kind}')">✕</span></span>`;
+        const moveRow = isMove
+          ? `<div class="stu-move-row">${SESSIONS.map(x => x.key === sess.key ? ""
+              : `<span onclick="doAttMove(event, '${sess.key}', '${x.key}', '${s.id}')">${x.label.split(" ")[0]}로</span>`).join("")}</div>`
+          : "";
+        btn.innerHTML = `
+          <div class="stu-top">
+            <span class="stu-name">${s.name}${tag}</span>
+            <span class="stu-badge">${statusText}</span>
+          </div>
+          ${moveRow}
+          <div class="stu-meta">
+            <span class="stu-meta-txt">${s.level || "-"} · ${gradeShort}</span>
+            ${ctrl}
+          </div>
+        `;
+        g.appendChild(btn);
+      });
+      box.appendChild(g);
+    }
+    grid.appendChild(box);
+  });
+}
+
+function shiftMonth(delta) {
+  const [y, m] = currentMonth.split("-").map(Number);
+  const dt = new Date(y, m - 1 + delta, 1);
+  currentMonth = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}`;
+  renderMonthly();
+}
+
+function getMonthRecords(monthStr) {
+  const map = {};
+  STUDENTS.forEach(s => { map[s.id] = []; });
+  // 부별 기록(`att:날짜:ID:부번호`)과 예전 단일값(`att:날짜:ID`)을 함께 읽어
+  // 하루 한 건으로 묶는다(출석이 하나라도 있으면 출석).
+  const agg = {};
+  for (let i = 0; i < LS.length; i++) {
+    const k = LS.key(i);
+    if (!k || !k.startsWith("att:" + monthStr + "-")) continue;
+    const m = k.match(/^att:(\d{4}-\d{2}-\d{2}):([0-9a-fA-F-]{36})(?::([1-3]))?$/);
+    if (!m) continue;
+    const dateStr = m[1], id = m[2];
+    if (!map[id]) continue;
+    const val = LS.getItem(k);
+    if (val !== "P" && val !== "A") continue;
+    const slot = agg[id] || (agg[id] = {});
+    const cell = slot[dateStr] || (slot[dateStr] = { p: false, a: false, base: "" });
+    if (m[3]) { if (val === "P") cell.p = true; else cell.a = true; }
+    else cell.base = val;
+  }
+  Object.keys(agg).forEach(id => {
+    Object.keys(agg[id]).forEach(dateStr => {
+      const c = agg[id][dateStr];
+      const val = c.p ? "P" : c.a ? "A" : c.base;
+      if (val !== "P" && val !== "A") return;
+      map[id].push({ date: dateStr, val, makeup: getAllMakeupSessions(dateStr, id).length > 0 });
+    });
+  });
+  Object.values(map).forEach(arr => arr.sort((a, b) => a.date.localeCompare(b.date)));
+  return map;
+}
+
+// 이번 달 수업 시간 표기: 오늘 출석부에서 부가 고정 이동(att:permAdd / att:permDel)되면 바뀐 부 시간으로 보여 준다.
+function attEffectiveSessKey(s, dayKor) {
+  const regKey = getStudentTime(s, dayKor);
+  const regDay = s.days.includes(dayKor);
+  const isDel = (k) => getAttPermDel(dayKor, k).includes(s.id);
+  if (regDay && !isDel(regKey)) return regKey;
+  const perm = SESSIONS.find(x => getAttPermAdd(dayKor, x.key).includes(s.id));
+  if (perm) return perm.key;
+  return "";
+}
+function monthlyTimeLabel(s) {
+  const days = (s.days || []).slice();
+  if (!days.length) return s.time;
+  const groups = [];
+  days.forEach(d => {
+    const key = attEffectiveSessKey(s, d);
+    if (!key) return;
+    let g = groups.find(x => x.key === key);
+    if (!g) { g = { key, days: [] }; groups.push(g); }
+    g.days.push(d);
+  });
+  if (groups.length === 0) return s.time;
+  if (groups.length === 1 && groups[0].days.length === days.length) {
+    const key = groups[0].key;
+    return key === s.time ? s.time : `${s.time} → ${key}`;
+  }
+  const timeOrder = { "5시 30분": 1, "7시": 2, "8시 30분": 3 };
+  groups.sort((a, b) => (timeOrder[a.key] || 9) - (timeOrder[b.key] || 9));
+  return groups.map(g => `${g.days.join("·")} ${g.key}`).join(" · ");
+}
+
+function renderMonthly() {
+  if (window.LS && !LS.hasMonth(currentMonth)) {
+    const tb = document.getElementById("monthlyBody");
+    if (tb) tb.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">불러오는 중…</td></tr>';
+    LS.ensureMonth(currentMonth).then(function () { renderMonthly(); });
+    return;
+  }
+  const [y, m] = currentMonth.split("-");
+  document.getElementById("monthLabel").textContent = `${y}년 ${Number(m)}월`;
+  const recs = getMonthRecords(currentMonth);
+
+  let totalP = 0, totalM = 0, totalA = 0;
+  const tbody = document.getElementById("monthlyBody");
+  tbody.innerHTML = "";
+
+  const TIME_ORDER = { "5시 30분": 1, "7시": 2, "8시 30분": 3 };
+  const cmpMonthly = (a, b) => (TIME_ORDER[a.time] || 9) - (TIME_ORDER[b.time] || 9) || a.name.localeCompare(b.name, "ko");
+  [...STUDENTS].sort(cmpMonthly).forEach(s => {
+    const arr = recs[s.id] || [];
+    const p = arr.filter(x => x.val === "P").length;
+    const mk = arr.filter(x => x.val === "P" && x.makeup).length;
+    const a = arr.filter(x => x.val === "A").length;
+    totalP += p;
+    totalM += mk;
+    totalA += a;
+    const tr = document.createElement("tr");
+    const dotsHtml = arr.map(x => {
+      if (x.val === "P" && x.makeup) return `<span class="dot M">${Number(x.date.slice(8))}일 보강</span>`;
+      return `<span class="dot ${x.val}">${Number(x.date.slice(8))}일 ${x.val === "P" ? "출" : "결"}</span>`;
+    }).join("");
+    tr.innerHTML = `
+      <td><b>${s.name}</b></td>
+      <td>${monthlyTimeLabel(s)} · ${s.level || "-"}</td>
+      <td class="num" style="color:var(--primary);font-weight:700;">${p}</td>
+      <td class="num" style="color:#0369a1;font-weight:700;">${mk}</td>
+      <td class="num" style="color:var(--absent);font-weight:700;">${a}</td>
+      <td><div class="dots">${dotsHtml || '<span style="color:var(--muted)">기록 없음</span>'}</div></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById("monthlyStats").innerHTML = `
+    <div class="stat-chip present">총 출석 ${totalP}건</div>
+    <div class="stat-chip" style="color:#0369a1;">보강 ${totalM}건</div>
+    <div class="stat-chip absent">총 결석 ${totalA}건</div>
+  `;
+}
+
+// 이번 달 출석 현황 CSV — 파일 저장과 클립보드 복사가 같은 글자를 쓴다.
+function monthCsvText() {
+  const recs = getMonthRecords(currentMonth);
+  const lines = ["이름,수업시간,반/급수,출석,보강,결석,상세기록"];
+  const TIME_ORDER = { "5시 30분": 1, "7시": 2, "8시 30분": 3 };
+  const cmpMonthly = (a, b) => (TIME_ORDER[a.time] || 9) - (TIME_ORDER[b.time] || 9) || a.name.localeCompare(b.name, "ko");
+  [...STUDENTS].sort(cmpMonthly).forEach(s => {
+    const arr = recs[s.id] || [];
+    const p = arr.filter(x => x.val === "P").length;
+    const mk = arr.filter(x => x.val === "P" && x.makeup).length;
+    const a = arr.filter(x => x.val === "A").length;
+    const detail = arr.map(x => `${x.date}(${x.val === "P" ? (x.makeup ? "보강출석" : "출석") : "결석"})`).join(" ");
+    lines.push(`"${s.name}","${monthlyTimeLabel(s)}","${s.level}","${p}","${mk}","${a}","${detail}"`);
+  });
+  return lines.join("\n");
+}
+
+function downloadCSV(e) {
+  const text = monthCsvText();
+  const blob = new Blob(["\uFEFF" + text], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.getElementById("csvLink");
+  a.href = url;
+  a.download = `테크민턴_출석현황_${currentMonth}.csv`;
+}
+
+// 📤 시트 보내기 — 앱이 든 값 중 그 날짜(과 그 요일 고정 이동)만 골라 Apps Script 로 보낸다.
+// Apps Script `sync` 가 읽는 키 모양과 같아야 한다(work/att-webapp/04-apps-script-doPost.gs).
+function attSheetPayload(dateStr) {
+  const dayKor = getDayKor(dateStr);
+  const pre = [
+    "att:" + dateStr + ":", "makeup:" + dateStr + ":",
+    "att:dayMove:" + dateStr + ":", "att:dayAdd:" + dateStr + ":",
+    "att:mkSet:" + dateStr + ":",
+    "att:permAdd:" + dayKor + ":", "att:permDel:" + dayKor + ":"
+  ];
+  const v = {};
+  LS.keys().forEach(function (k) {
+    if (!pre.some(function (p) { return k.indexOf(p) === 0; })) return;
+    const val = LS.getItem(k);
+    if (val === null || val === "") return;
+    v[k] = val;
+  });
+  return { date: dateStr, roster: STUDENTS, values: v };
+}
+
+// --- 변경 이력 타임라인 (log:timeline) ---
+// 앱에서 일어난 명단·보강·출결 변경을 시간순으로 남긴다. 최신 항목이 배열 앞, 최대 500건.
+// 기존 att: / sh: / makeup: / ui: 키와 겹치지 않는 log:timeline 하나만 쓴다.
+const TIMELINE_KEY = "log:timeline";
+const TIMELINE_MAX = 500;
+let tlFilter = "roster";        // roster | all | attendance
+let tlSearch = "";
+let tlMonth = currentMonth;     // "YYYY-MM" (기본: 이번 달)
+
+function tlPad(n) { return String(n).padStart(2, "0"); }
+function tlNowStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${tlPad(d.getMonth() + 1)}-${tlPad(d.getDate())} ${tlPad(d.getHours())}:${tlPad(d.getMinutes())}:${tlPad(d.getSeconds())}`;
+}
+function tlGetAll() {
+  try {
+    const v = JSON.parse(LS.getItem(TIMELINE_KEY) || "[]");
+    return Array.isArray(v) ? v.filter(x => x && typeof x === "object") : [];
+  } catch { return []; }
+}
+function logTimeline(entry) {
+  if (!entry) return;
+  try {
+    const arr = tlGetAll();
+    arr.unshift({
+      ts: entry.ts || tlNowStr(),
+      date: entry.date || currentDate,
+      cat: entry.cat === "attendance" ? "attendance" : "roster",
+      source: entry.source || "출석부",
+      action: entry.action || "변경",
+      title: entry.title || "",
+      detail: entry.detail || ""
+    });
+    if (arr.length > TIMELINE_MAX) arr.length = TIMELINE_MAX;
+    LS.setItem(TIMELINE_KEY, JSON.stringify(arr));
+  } catch (e) { /* 저장 공간이 부족해도 앱 동작은 멈추지 않는다 */ }
+}
+
+// --- 순환 터치 기록: 5초 디바운스로 확정 ---
+// 출석/결석/해제, 탑승/결석/자차/해제처럼 여러 번 누르며 바꾸는 값은
+// 처음 바뀌기 전 상태(before)를 기억했다가, 5초 동안 유지된 최종 상태만 1줄 기록한다.
+// 5초 안에 before로 돌아오면 기록하지 않는다.
+const LOG_DEBOUNCE_MS = 5000;
+const pendingLogs = new Map();
+function queueCycleLog(key, beforeVal, curVal, dateStr, build) {
+  let p = pendingLogs.get(key);
+  if (!p) {
+    p = { before: beforeVal, last: curVal, date: dateStr, ts: tlNowStr(), timer: null, build };
+    pendingLogs.set(key, p);
+  }
+  p.last = curVal;
+  p.date = dateStr;
+  p.ts = tlNowStr();
+  p.build = build;
+  if (p.timer) { clearTimeout(p.timer); p.timer = null; }
+  if (curVal === p.before) { pendingLogs.delete(key); return; } // 원래 상태로 복귀 → 기록 없음
+  p.timer = setTimeout(() => { p.timer = null; flushPendingLog(key); }, LOG_DEBOUNCE_MS);
+}
+function flushPendingLog(key) {
+  const p = pendingLogs.get(key);
+  if (!p) return;
+  pendingLogs.delete(key);
+  if (p.timer) { clearTimeout(p.timer); p.timer = null; }
+  if (p.last === p.before) return;
+  let entry = null;
+  try { entry = p.build ? p.build(p.last, p.before, p.date) : null; } catch (e) { entry = null; }
+  if (!entry) return;
+  if (!entry.date) entry.date = p.date;
+  if (!entry.ts) entry.ts = p.ts;
+  logTimeline(entry);
+}
+function flushAllPendingLogs() {
+  Array.from(pendingLogs.keys()).forEach(k => flushPendingLog(k));
+}
+// 모달·확인처럼 바로 확정되는 변경은, 대기 중인 순환 기록을 먼저 확정해 순서를 지킨다.
+function logTimelineNow(entry) {
+  flushAllPendingLogs();
+  logTimeline(entry);
+}
+// 타임라인이 비어 있을 때만 과거 수동 편집 1건을 넣어 둔다(기존 저장값은 건드리지 않는다).
+function ensureTimelineSeed() {
+  // 이전 기록은 로그인한 뒤 Firebase(attendance/log/timeline)에서 그대로 불러온다.
+  // 공개 저장소에 원생 이름이 남지 않도록 예전의 시드 1건(이름 포함)은 넣지 않는다.
+}
+function tlTimeLabel(ts) {
+  const m = String(ts || "").match(/^\d{4}-\d{2}-\d{2}[ T](\d{2}):(\d{2})/);
+  return m ? `${m[1]}:${m[2]}` : String(ts || "");
+}
+function tlDateLabel(dateStr) {
+  const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(dateStr || "");
+  return `${m[2]}/${m[3]} (${getDayKor(dateStr)})`;
+}
+function tlEsc(v) {
+  return String(v == null ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+}
+function tlSourceClass(src) {
+  if (src === "출석부") return "src-att";
+  if (src === "차량") return "src-sh";
+  if (src === "연동") return "src-link";
+  return "";
+}
+function tlActionClass(act) {
+  const a = String(act || "");
+  if (/삭제|해제/.test(a)) return "del";
+  if (/결석/.test(a)) return "abs";
+  if (/자차|도보/.test(a)) return "walk";
+  if (/보강/.test(a)) return "mk";
+  if (/이동|부 확정/.test(a)) return "move";
+  return "add";
+}
+function shiftTlMonth(delta) {
+  const [y, m] = tlMonth.split("-").map(Number);
+  const dt = new Date(y, m - 1 + delta, 1);
+  tlMonth = `${dt.getFullYear()}-${tlPad(dt.getMonth() + 1)}`;
+  renderTimeline();
+  setScrollTop(0);
+}
+function setTlFilter(f) {
+  tlFilter = f;
+  renderTimeline();
+}
+function onTlSearch() {
+  const el = document.getElementById("tlSearch");
+  tlSearch = el ? el.value.trim() : "";
+  renderTimeline();
+}
+function renderTimeline() {
+  const labelEl = document.getElementById("tlMonthLabel");
+  if (labelEl) {
+    const [y, m] = tlMonth.split("-");
+    labelEl.textContent = `${y}년 ${Number(m)}월`;
+  }
+  const chips = {
+    roster: document.getElementById("tlFiltRoster"),
+    all: document.getElementById("tlFiltAll"),
+    attendance: document.getElementById("tlFiltAtt")
+  };
+  Object.keys(chips).forEach(k => { if (chips[k]) chips[k].classList.toggle("on", tlFilter === k); });
+
+  const all = tlGetAll();
+  const monthAll = all.filter(it => String(it.date || "").slice(0, 7) === tlMonth);
+  const q = tlSearch.trim().toLowerCase();
+  const rows = monthAll.filter(it => {
+    if (tlFilter === "roster" && it.cat !== "roster") return false;
+    if (tlFilter === "attendance" && it.cat !== "attendance") return false;
+    if (!q) return true;
+    return `${it.title || ""} ${it.detail || ""} ${it.action || ""} ${it.source || ""}`.toLowerCase().includes(q);
+  });
+
+  const statsEl = document.getElementById("tlStats");
+  if (statsEl) statsEl.innerHTML = `<div class="stat-chip">기록 ${rows.length}건</div>`;
+
+  const body = document.getElementById("tlBody");
+  if (!body) return;
+  if (rows.length === 0) {
+    const msg = monthAll.length === 0
+      ? `${Number(tlMonth.split("-")[1])}월에는 아직 기록이 없습니다.<br>명단·보강·출결을 바꾸면 여기에 자동으로 쌓입니다.`
+      : "이 조건에 맞는 기록이 없습니다.<br>필터를 ‘전체’로 바꾸거나 검색어를 지워 보세요.";
+    body.innerHTML = `<div class="tl-empty">${msg}</div>`;
+    return;
+  }
+
+  const byDate = new Map();
+  rows.forEach(it => {
+    const d = String(it.date || "").slice(0, 10);
+    if (!byDate.has(d)) byDate.set(d, []);
+    byDate.get(d).push(it);
+  });
+  const dates = [...byDate.keys()].sort((a, b) => b.localeCompare(a));
+  body.innerHTML = dates.map(d => `
+    <div class="tl-date">${tlEsc(tlDateLabel(d))}</div>
+    <div class="tl-list">
+      ${byDate.get(d).map(it => `
+        <div class="tl-item ${it.cat === "attendance" ? "attendance" : "roster"}">
+          <div class="tl-head">
+            <span class="tl-time">${tlEsc(tlTimeLabel(it.ts))}</span>
+            <span class="tl-badge ${tlSourceClass(it.source)}">${tlEsc(it.source || "-")}</span>
+            <span class="tl-badge act ${tlActionClass(it.action)}">${tlEsc(it.action || "변경")}</span>
+          </div>
+          <div class="tl-title">${tlEsc(it.title)}</div>
+          ${it.detail ? `<div class="tl-detail">${tlEsc(it.detail)}</div>` : ""}
+        </div>`).join("")}
+    </div>`).join("");
+}
+
+// --- Shuttle feature ---
+
+let shSess = (function() {
+  const h = new Date().getHours();
+  if (h < 18) return 1;
+  if (h < 20) return 2;
+  return 3;
+})();
+let shMkStopIdx = 0;
+let shMkType = "pick";
+let shMkManual = false;
+
+function shAbsKey(dateStr, sess, stopIdx, type, name) {
+  return `sh:abs:${dateStr}:${sess}:${stopIdx}:${type}:${name}`;
+}
+function shStKey(dateStr, sess, stopIdx, type, name) {
+  return `sh:st:${dateStr}:${sess}:${stopIdx}:${type}:${name}`;
+}
+function shAutoKey(dateStr, sess, stopIdx, type, name) {
+  return `sh:auto:${dateStr}:${sess}:${stopIdx}:${type}:${name}`;
+}
+function getShStatus(sess, stopIdx, type, name) {
+  const st = LS.getItem(shStKey(currentDate, sess, stopIdx, type, name));
+  if (st) return st;
+  if (LS.getItem(shAbsKey(currentDate, sess, stopIdx, type, name)) === "1") return "A";
+  return "";
+}
+function setShStatus(sess, stopIdx, type, name, val) {
+  LS.removeItem(shAbsKey(currentDate, sess, stopIdx, type, name));
+  const k = shStKey(currentDate, sess, stopIdx, type, name);
+  if (!val) LS.removeItem(k);
+  else LS.setItem(k, val);
+}
+// --- 출석부 결석 ↔ 차량 결석 자동 연동 ---
+// `sh:attToSh:날짜:부:정류장:승하차:이름` = 출석부가 바꾸기 전 차량 상태("" 또는 O).
+// 이 표식이 있는 칸만 되돌리므로 사용자가 직접 누른 칸은 건드리지 않는다.
+function shAttToShKey(dateStr, sess, stopIdx, type, name) {
+  return `sh:attToSh:${dateStr}:${sess}:${stopIdx}:${type}:${name}`;
+}
+function shStopName(sess, stopIdx, dateStr) {
+  const d = dateStr || currentDate;
+  const stops = ((SHUTTLE_ROUTES[getDayKor(d)] || {})[sess] || []);
+  return stops[stopIdx] ? stops[stopIdx].stop : "";
+}
+// 그 날짜 차량 명단에서 이 원생이 나오는 모든 칸(1·2·3부, 승차·하차, 기본 노선·고정·보강)
+function findStudentShuttleCells(dateStr, s) {
+  if (!s) return [];
+  const dayKor = getDayKor(dateStr);
+  const dayRoutes = SHUTTLE_ROUTES[dayKor] || {};
+  const cells = [];
+  const seen = new Set();
+  const push = (sess, idx, type, name) => {
+    const k = `${sess}|${idx}|${type}|${name}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    cells.push({ sess: Number(sess), idx: Number(idx), type, name });
+  };
+  Object.keys(dayRoutes).map(Number).forEach(sess => {
+    (dayRoutes[sess] || []).forEach((st, idx) => {
+      const removed = getShRemoved(dayKor, sess, idx);
+      ["pick", "drop"].forEach(type => {
+        (st[type] || []).forEach(item => {
+          const nm = typeof item === "object" ? item.name : item;
+          if (removed.includes(nm)) return;
+          if (shNameMatchesStudent(nm, s)) push(sess, idx, type, nm);
+        });
+      });
+      getShPerms(dayKor, sess, idx).forEach(p => {
+        if (p.id === s.id || p.name === shDisplayName(s)) push(sess, idx, p.type, p.name);
+      });
+      // 보강(sh:mk)은 날짜별 키라 지금 보고 있는 날짜 것만 대상이다.
+      if (dateStr === currentDate) {
+        getShMakeups(sess, idx).forEach(mk => {
+          if (mk.sid === s.id || shNameMatchesStudent(mk.name, s)) push(sess, idx, mk.type, `mk:${mk.name}`);
+        });
+      }
+    });
+  });
+  return cells;
+}
+function attToShFlags(dateStr) {
+  const prefix = `sh:attToSh:${dateStr}:`;
+  const out = [];
+  for (let i = 0; i < LS.length; i++) {
+    const k = LS.key(i);
+    if (!k || !k.startsWith(prefix)) continue;
+    const m = k.slice(prefix.length).match(/^(\d+):(\d+):(pick|drop):([\s\S]*)$/);
+    if (!m) continue;
+    out.push({ sess: Number(m[1]), idx: Number(m[2]), type: m[3], name: m[4], key: k });
+  }
+  return out;
+}
+// 출석부 N부 결석이 결석으로 만드는 차량 칸.
+//   승차 → 차량 N부 승차(그 부 등원 차량)
+//   하차 → 그 부 수업이 끝나고 타는 다음 차량: 1부 결석이면 차량 2부 하차(6시대),
+//          2부 결석이면 차량 3부 하차(7:57~8:18), 3부 결석이면 차량 3부 하차.
+const SH_ATT_CELL_MAP = { 1: { pick: [1], drop: [2] }, 2: { pick: [2], drop: [3] }, 3: { pick: [3], drop: [3] } };
+// 그날 그 다음 부 수업도 듣는가(다음 부 명단에 있고 아직 결석이 아님) → 그 다음 부 하차는 그대로 둔다.
+function attSessAlsoAttends(dateStr, s, sessNum) {
+  const sessKey = SH_TO_ATT_SESS[sessNum];
+  if (!sessKey) return false;
+  if (!attStudentSessions(dateStr, s).some(x => x.key === sessKey)) return false;
+  return getSessStatus(dateStr, s.id, sessKey) !== "A";
+}
+// N부 결석이 이 차량 칸(부·승하차)을 결석으로 만드는가
+function shCellFromAttSess(dateStr, s, sessNum, cellSess, type) {
+  const map = SH_ATT_CELL_MAP[sessNum];
+  if (!map) return false;
+  const list = map[type] || [];
+  if (list.indexOf(Number(cellSess)) < 0) return false;
+  if (type === "drop" && Number(cellSess) === Number(sessNum) + 1) {
+    return !attSessAlsoAttends(dateStr, s, Number(sessNum) + 1);
+  }
+  return true;
+}
+// 오늘 출석 결석(A) → 그 부 승차 + 그 부 뒤 하차 차량 결석. 자차(W)·도보(K)·이미 결석은 건드리지 않는다.
+function linkAttAbsenceToShuttle(id, sessNum) {
+  const s = STUDENTS.find(x => x.id === id);
+  if (!s) return 0;
+  let n = 0;
+  // 부 번호 없이 부르면(예전 경로) 모든 부를 대상으로 한다.
+  const sessList = sessNum ? [Number(sessNum)] : [1, 2, 3];
+  findStudentShuttleCells(currentDate, s).forEach(c => {
+    if (!sessList.some(N => shCellFromAttSess(currentDate, s, N, c.sess, c.type))) return;
+    const cur = getShStatus(c.sess, c.idx, c.type, c.name);
+    if (cur === "W" || cur === "K" || cur === "A") return;
+    const flagKey = shAttToShKey(currentDate, c.sess, c.idx, c.type, c.name);
+    if (LS.getItem(flagKey) === null) {
+      LS.setItem(flagKey, cur === "O" ? "O" : "");
+    }
+    setShStatus(c.sess, c.idx, c.type, c.name, "A");
+    n++;
+  });
+  return n;
+}
+// 출석부에서 결석을 풀면 출석부가 넣었던 차량 결석만 정확히 되돌린다.
+// 이 부 결석이 건드릴 수 있는 칸(같은 부 승차 / 그 부 뒤 하차)만 대상으로 하고,
+// 아직 다른 부가 결석으로 잡고 있는 칸은 그대로 둔다.
+function unlinkAttAbsenceFromShuttle(id, sessNum) {
+  const s = STUDENTS.find(x => x.id === id);
+  if (!s) return 0;
+  let n = 0;
+  const map = sessNum ? SH_ATT_CELL_MAP[Number(sessNum)] : null;
+  const stillAbsent = [1, 2, 3].filter(N => {
+    const sessKey = SH_TO_ATT_SESS[N];
+    return sessKey && getSessStatus(currentDate, s.id, sessKey) === "A";
+  });
+  attToShFlags(currentDate).forEach(f => {
+    if (map && (map[f.type] || []).indexOf(Number(f.sess)) < 0) return;
+    const st = resolveStudentByName(f.name);
+    if (!st || st.id !== s.id) return;
+    if (stillAbsent.some(N => (SH_ATT_CELL_MAP[N][f.type] || []).indexOf(Number(f.sess)) >= 0)) return;
+    const cur = getShStatus(f.sess, f.idx, f.type, f.name);
+    if (cur !== "A") { LS.removeItem(f.key); return; } // 그새 사용자가 직접 바꿈
+    const prev = LS.getItem(f.key) || "";
+    setShStatus(f.sess, f.idx, f.type, f.name, prev);
+    LS.removeItem(f.key);
+    n++;
+  });
+  return n;
+}
+// 승차 결석 → 하차 결석 연동 범위. "sess" = 같은 부(部)만, "date" = 같은 날짜의 모든 부.
+const SH_SYNC_SCOPE = "date";
+// 하차 명단(정류장 전체 + 하차 보강)에서 같은 학생을 찾는다.
+// 동명이인(김형준 등)이면 기본 이름으로는 매칭하지 않고 표시 이름이 정확히 같을 때만 찾는다.
+function findShDropTargets(sess, pickName) {
+  const pickCore = String(pickName).replace(/^mk:/, "");
+  const pickBase = shBaseName(pickCore);
+  const counts = {};
+  STUDENTS.forEach(s => { const b = shBaseName(s.name); counts[b] = (counts[b] || 0) + 1; });
+  const baseSafe = (counts[pickBase] || 0) <= 1;
+  const matches = (candName) => {
+    const candCore = String(candName).replace(/^mk:/, "");
+    if (candCore === pickCore) return true;
+    return baseSafe && shBaseName(candCore) === pickBase;
+  };
+  const dayKor = getDayKor(currentDate);
+  const dayRoutes = SHUTTLE_ROUTES[dayKor] || {};
+  const sessKeys = SH_SYNC_SCOPE === "date"
+    ? Object.keys(dayRoutes).filter(k => Number(k) >= Number(sess))
+    : [String(sess)];
+  const targets = [];
+  sessKeys.forEach(sk => {
+    const sNum = Number(sk);
+    (dayRoutes[sk] || []).forEach((st, idx) => {
+      (st.drop || []).forEach(item => {
+        const nm = typeof item === "object" ? item.name : item;
+        // 유동 학생 항목은 그 부에서 실제로 내리는 경우만 맞춘다
+        if (typeof item === "object" && item.flex && String(item.flex) !== String(sNum)) return;
+        // 명단에서 뺀 기본 노선 학생은 맞추지 않는다
+        if (isShRouteRemoved(dayKor, sNum, idx, nm)) return;
+        if (matches(nm)) targets.push({ sess: sNum, idx, name: nm });
+      });
+      getShMakeups(sNum, idx).forEach(mk => {
+        if (mk.type !== "drop") return;
+        const nm = `mk:${mk.name}`;
+        if (matches(nm)) targets.push({ sess: sNum, idx, name: nm });
+      });
+      getShPerms(dayKor, sNum, idx).forEach(p => {
+        if (p.type !== "drop") return;
+        if (matches(p.name)) targets.push({ sess: sNum, idx, name: p.name });
+      });
+    });
+  });
+  return targets;
+}
+// 승차 결석 → 하차 자동 결석(단방향). 하차 쪽을 바꿔도 승차는 건드리지 않는다.
+function syncPickAbsentToDrop(sess, pickName, pickNext) {
+  const targets = findShDropTargets(sess, pickName);
+  let changed = 0;
+  targets.forEach(t => {
+    const autoKey = shAutoKey(currentDate, t.sess, t.idx, "drop", t.name);
+    if (pickNext === "A") {
+      const dropCur = getShStatus(t.sess, t.idx, "drop", t.name);
+      // 비어있거나 탑승(O) 상태일 때만 결석으로 맞춘다. 자차(W) 등 사용자가 지정한 값은 덮어쓰지 않는다.
+      if (dropCur === "" || dropCur === "O") {
+        setShStatus(t.sess, t.idx, "drop", t.name, "A");
+        LS.setItem(autoKey, "1");
+        changed++;
+      }
+    } else if (pickNext === "" || pickNext === "W" || pickNext === "K") {
+      // 자동 연동됐던 하차 결석만 되돌린다. 사용자가 하차를 직접 바꾼 경우는 그대로 둔다.
+      if (LS.getItem(autoKey) === "1" && getShStatus(t.sess, t.idx, "drop", t.name) === "A") {
+        setShStatus(t.sess, t.idx, "drop", t.name, "");
+        changed++;
+      }
+      LS.removeItem(autoKey);
+    }
+  });
+  return changed;
+}
+function cycleShStatus(sess, stopIdx, type, name) {
+  shRmPending = "";
+  const dateStr = currentDate;
+  const cur = getShStatus(sess, stopIdx, type, name);
+  const next = cur === "" ? "O" : cur === "O" ? "A" : cur === "A" ? "W" : cur === "W" ? "K" : "";
+  setShStatus(sess, stopIdx, type, name, next);
+  // 사용자가 직접 누른 칸은 출석부 자동 표시 대상에서 뺀다.
+  LS.removeItem(shAttToShKey(dateStr, sess, stopIdx, type, name));
+  const typeLabel = type === "pick" ? "승차" : "하차";
+  let drops = 0;
+  if (type === "pick") {
+    drops = syncPickAbsentToDrop(sess, name, next);
+  } else {
+    // 하차를 사용자가 직접 바꾼 경우 자동 연동 표시만 해제한다(승차 상태는 그대로).
+    LS.removeItem(shAutoKey(dateStr, sess, stopIdx, "drop", name));
+  }
+  const attNote = linkShAbsence(name, next, sess);
+  const sObj = resolveStudentByName(name);
+  const who = (sObj && sObj.name) || String(name).replace(/^mk:/, "");
+  const isMk = String(name).indexOf("mk:") === 0;
+  // 5초 동안 유지된 최종 상태만 1줄 기록
+  queueCycleLog(`sh|${dateStr}|${sess}|${stopIdx}|${type}|${name}`, cur, next, dateStr, (val) => {
+    const actLabel = val === "O" ? typeLabel : val === "A" ? "결석" : val === "W" ? "자차" : val === "K" ? "도보" : "해제";
+    return {
+      cat: "attendance", source: "차량", action: actLabel,
+      title: `${who} ${typeLabel}${val === "O" ? "" : " " + actLabel}`,
+      detail: [
+        `${sess}부`,
+        shStopName(sess, stopIdx, dateStr),
+        isMk ? "보강" : "",
+        drops ? `하차 ${drops}칸 연동` : "",
+        attNote
+      ].filter(Boolean).join(" · ")
+    };
+  });
+  renderShuttle();
+  saveUiScroll();
+}
+function getShFlex() {
+  return LS.getItem(`sh:flex:${currentDate}`) || "";
+}
+
+// 그날 노선에서 유동 학생(flex) 이름을 찾는다 — 화면·기록에 이름을 박아 두지 않기 위해.
+function shFlexName() {
+  const dayRoutes = SHUTTLE_ROUTES[getDayKor(currentDate)] || {};
+  const sessKeys = Object.keys(dayRoutes);
+  for (let i = 0; i < sessKeys.length; i++) {
+    const stops = dayRoutes[sessKeys[i]] || [];
+    for (let j = 0; j < stops.length; j++) {
+      const st = stops[j] || {};
+      const types = ["pick", "drop"];
+      for (let t = 0; t < types.length; t++) {
+        const items = st[types[t]] || [];
+        for (let m = 0; m < items.length; m++) {
+          const it = items[m];
+          if (it && typeof it === "object" && it.flex) return it.name;
+        }
+      }
+    }
+  }
+  return "";
+}
+
+function setShFlex(val) {
+  const k = `sh:flex:${currentDate}`;
+  const prev = getShFlex();
+  if (!val) LS.removeItem(k);
+  else LS.setItem(k, val);
+  if (prev !== val) {
+    logTimelineNow({
+      cat: "roster", source: "차량", action: val ? "부 확정" : "해제",
+      title: `${shFlexName() || "유동 학생"} 오늘 ${val ? val + "부" : "탑승 부 미정"}`,
+      detail: "유동 학생 · 차량 1·2부 표시 전환"
+    });
+  }
+  renderShuttle();
+}
+function getShMakeups(sess, stopIdx) {
+  try { return JSON.parse(LS.getItem(`sh:mk:${currentDate}:${sess}:${stopIdx}`) || "[]"); }
+  catch { return []; }
+}
+function removeShMakeup(e, sess, stopIdx, idx) {
+  if (e) e.stopPropagation();
+  const arr = getShMakeups(sess, stopIdx);
+  const removed = arr[idx];
+  arr.splice(idx, 1);
+  const k = `sh:mk:${currentDate}:${sess}:${stopIdx}`;
+  if (arr.length === 0) LS.removeItem(k);
+  else LS.setItem(k, JSON.stringify(arr));
+  // 차량 보강이 오늘 출석부에 넣어 둔 보강 기록도 함께 정리한다(사용자가 직접 넣은 보강은 그대로).
+  const attCleared = removed && removed.sid ? unlinkAttMakeup(removed.sid) : false;
+  if (removed) {
+    logTimelineNow({
+      cat: "roster", source: "차량", action: "삭제",
+      title: `${String(removed.name).replace(/^mk:/, "")} ${removed.type === "pick" ? "승차" : "하차"} 보강 삭제`,
+      detail: [`${sess}부`, shStopName(sess, stopIdx), attCleared ? "출석부 보강도 함께 정리" : ""].filter(Boolean).join(" · ")
+    });
+  }
+  renderShuttle();
+}
+
+// --- 같은 요일 계속 유지(고정) 명단: sh:perm:(요일):(부):(정류장) ---
+function shPermKey(dayKor, sess, stopIdx) {
+  return `sh:perm:${dayKor}:${sess}:${stopIdx}`;
+}
+function getShPerms(dayKor, sess, stopIdx) {
+  try {
+    const v = JSON.parse(LS.getItem(shPermKey(dayKor, sess, stopIdx)) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch { return []; }
+}
+function setShPerms(dayKor, sess, stopIdx, arr) {
+  const k = shPermKey(dayKor, sess, stopIdx);
+  if (!arr || arr.length === 0) LS.removeItem(k);
+  else LS.setItem(k, JSON.stringify(arr));
+}
+let shPermAttNote = "";
+// 차량 승차 '계속 유지(고정)' → 오늘 출석부 같은 부 명단에도 고정 추가.
+// (하차 고정은 앞 부 수업 후 귀가일 수 있어 출석부 명단은 건드리지 않는다.)
+function linkShPermToAtt(sid, dayKor, sess) {
+  const s = STUDENTS.find(x => x.id === sid);
+  if (!s) return "";
+  const sessKey = SH_TO_ATT_SESS[sess];
+  if (!sessKey) return "";
+  const sessTxt = sessLabelOf(sessKey).split(" · ")[0];
+  const delHere = getAttPermDel(dayKor, sessKey).includes(sid);
+  const regHere = s.days.includes(dayKor) && getStudentTime(s, dayKor) === sessKey;
+  const permHere = getAttPermAdd(dayKor, sessKey).includes(sid);
+  if ((regHere || permHere) && !delHere) return "";
+  if (regHere || permHere) {
+    // 출석부에서 빼 두었던 원생을 차량 고정으로 다시 넣으면 출석부에도 되돌린다.
+    removeAttPermDel(dayKor, sessKey, sid);
+    return `출석부 ${sessTxt} 복구`;
+  }
+  const oldKeys = SESSIONS
+    .filter(x => x.key !== sessKey && attBelongsTo(s, dayKor, x.key))
+    .map(x => x.key);
+  removeAttPermDel(dayKor, sessKey, sid);
+  addAttPermEntry(dayKor, sessKey, sid);
+  oldKeys.forEach(k => addAttPermDel(dayKor, k, sid));
+  if (oldKeys.length) {
+    return `출석부 ${oldKeys.map(k => sessLabelOf(k).split(" · ")[0]).join("·")} → ${sessTxt} 이동`;
+  }
+  return `출석부 ${sessTxt} 고정 추가`;
+}
+function addShPerm(sid, name) {
+  const dayKor = getDayKor(currentDate);
+  const arr = getShPerms(dayKor, shSess, shMkStopIdx);
+  if (arr.some(p => p.type === shMkType && p.name === name)) return false;
+  const item = { type: shMkType, name, addedDate: currentDate };
+  if (sid) item.id = sid;
+  arr.push(item);
+  setShPerms(dayKor, shSess, shMkStopIdx, arr);
+  shPermAttNote = "";
+  if (shMkType === "pick") {
+    let targetId = sid || "";
+    if (!targetId) {
+      const st = resolveStudentByName(name);
+      if (st) targetId = st.id;
+    }
+    if (targetId) shPermAttNote = linkShPermToAtt(targetId, dayKor, shSess);
+  }
+  return true;
+}
+function removeShPerm(e, sess, stopIdx, idx) {
+  if (e) e.stopPropagation();
+  const dayKor = getDayKor(currentDate);
+  const arr = getShPerms(dayKor, sess, stopIdx);
+  const removed = arr[idx];
+  arr.splice(idx, 1);
+  setShPerms(dayKor, sess, stopIdx, arr);
+  if (removed) {
+    logTimelineNow({
+      cat: "roster", source: "차량", action: "삭제",
+      title: `${removed.name} ${removed.type === "pick" ? "승차" : "하차"} 고정 삭제`,
+      detail: [`${sess}부`, shStopName(sess, stopIdx), "매주 고정 명단에서 제거"].filter(Boolean).join(" · ")
+    });
+  }
+  renderShuttle();
+}
+
+// --- 기본 노선에서 뺀 학생: sh:rm:(요일):(부):(정류장) ---
+function shRmKey(dayKor, sess, stopIdx) {
+  return `sh:rm:${dayKor}:${sess}:${stopIdx}`;
+}
+function getShRemoved(dayKor, sess, stopIdx) {
+  try {
+    const v = JSON.parse(LS.getItem(shRmKey(dayKor, sess, stopIdx)) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch { return []; }
+}
+function addShRemoved(dayKor, sess, stopIdx, name) {
+  const arr = getShRemoved(dayKor, sess, stopIdx);
+  if (!arr.includes(name)) arr.push(name);
+  LS.setItem(shRmKey(dayKor, sess, stopIdx), JSON.stringify(arr));
+}
+function removeShRemoved(dayKor, sess, stopIdx, name) {
+  const arr = getShRemoved(dayKor, sess, stopIdx).filter(n => n !== name);
+  const k = shRmKey(dayKor, sess, stopIdx);
+  if (arr.length === 0) LS.removeItem(k);
+  else LS.setItem(k, JSON.stringify(arr));
+}
+function isShRouteRemoved(dayKor, sess, stopIdx, name) {
+  return getShRemoved(dayKor, sess, stopIdx).includes(name);
+}
+function shRemovedIds(dayKor, sess, stopIdx) {
+  const ids = new Set();
+  getShRemoved(dayKor, sess, stopIdx).forEach(n => {
+    const s = resolveStudentByName(n);
+    if (s) ids.add(s.id);
+  });
+  return ids;
+}
+let shRmPending = "";
+function askShRouteRemove(e, sess, idx, type, name) {
+  if (e) e.stopPropagation();
+  shRmPending = `${sess}:${idx}:${type}:${name}`;
+  renderShuttle();
+}
+function cancelShRouteRemove(e) {
+  if (e) e.stopPropagation();
+  shRmPending = "";
+  renderShuttle();
+}
+function confirmShRouteRemove(e, sess, idx, type, name) {
+  if (e) e.stopPropagation();
+  addShRemoved(getDayKor(currentDate), sess, idx, name);
+  shRmPending = "";
+  logTimelineNow({
+    cat: "roster", source: "차량", action: "삭제",
+    title: `${name} ${type === "pick" ? "승차" : "하차"} 기본 노선에서 삭제`,
+    detail: [`${sess}부`, shStopName(sess, idx), `매주 ${getDayKor(currentDate)}요일 계속 제외`].filter(Boolean).join(" · ")
+  });
+  renderShuttle();
+}
+
+// --- 명단 이름 → 원생(STUDENTS) 찾기 ---
+// 운행표 이름은 학년 숫자가 붙어 있어(shDisplayName) 동명이인은 표시 이름이 정확히 같을 때만 같은 사람으로 본다.
+function resolveStudentByName(rawName) {
+  const nm = String(rawName == null ? "" : rawName).replace(/^mk:/, "").trim();
+  if (!nm) return null;
+  let hit = STUDENTS.find(s => shDisplayName(s) === nm);
+  if (hit) return hit;
+  hit = STUDENTS.find(s => s.name === nm);
+  if (hit) return hit;
+  const base = shBaseName(nm);
+  const cands = STUDENTS.filter(s => shBaseName(s.name) === base);
+  return cands.length === 1 ? cands[0] : null;
+}
+
+// --- 차량 운행 ↔ 오늘 출석부 연동 ---
+const SH_TO_ATT_SESS = { 1: "5시 30분", 2: "7시", 3: "8시 30분" };
+function shAttAutoAbsKey(dateStr, id, n) { return `sh:autoAtt:${dateStr}:${id}` + (n ? `:${n}` : ""); }
+function shAttAutoMkKey(dateStr, id) { return `sh:autoAttMk:${dateStr}:${id}`; }
+
+// 차량에서 결석(A)으로 바꾸면 오늘 출석부 그 부에도 결석을 건다.
+// 해제(자차·도보·미체크)하면 차량이 넣었던 결석만 지우고, 사용자가 직접 체크한 기록은 건드리지 않는다.
+function linkShAbsence(rawName, next, sess) {
+  const s = resolveStudentByName(rawName);
+  if (!s) return "";
+  const sessKey = (sess && SH_TO_ATT_SESS[sess]) || "";
+  const autoKey = shAttAutoAbsKey(currentDate, s.id, sess || 0);
+  const mkAuto = LS.getItem(shAttAutoMkKey(currentDate, s.id)) || "";
+  const read = () => sessKey ? getSessStatus(currentDate, s.id, sessKey) : getStatus(currentDate, s.id);
+  const write = (v) => sessKey ? setSessStatus(currentDate, s.id, sessKey, v) : setStatus(currentDate, s.id, v);
+  const cur = read();
+  if (next === "A") {
+    if (cur === "A") return "";
+    // 출석부에서 직접 출석으로 체크해 둔 원생은 결석으로 덮어쓰지 않는다(차량 연동 보강은 제외).
+    if (cur === "P" && !mkAuto) return "";
+    write("A");
+    LS.setItem(autoKey, "1");
+    return "출석부 결석 자동 반영";
+  }
+  const was = LS.getItem(autoKey) === "1" && read() === "A";
+  if (was) {
+    if (mkAuto) write("P");
+    else write("");
+  }
+  LS.removeItem(autoKey);
+  return was ? "출석부 결석 해제" : "";
+}
+
+// 차량 '오늘만 보강'이 오늘 출석부 같은 부에도 보강으로 이름이 나오게 한다.
+function linkAttMakeup(sid) {
+  if (!sid) return "";
+  const s = STUDENTS.find(x => x.id === sid);
+  if (!s) return "";
+  const sessKey = SH_TO_ATT_SESS[shSess];
+  if (!sessKey) return "";
+  const dayKor = getDayKor(currentDate);
+  // 오늘 그 부가 이미 정규 수업이면 출석부에는 보강으로 넣지 않는다.
+  if (s.days.includes(dayKor) && getStudentTime(s, dayKor) === sessKey) return "";
+  if (getAllMakeupSessions(currentDate, s.id).length) return ""; // 이미 다른 곳에서 보강이 잡혀 있으면 그대로 둔다.
+  setMakeupSessions(currentDate, s.id, [sessKey]);
+  setSessStatus(currentDate, s.id, sessKey, "P");
+  LS.setItem(shAttAutoMkKey(currentDate, s.id), sessKey);
+  return `출석부 ${sessLabelOf(sessKey).split(" · ")[0]} 보강 자동 추가`;
+}
+function unlinkAttMakeup(sid) {
+  if (!sid) return false;
+  const flagKey = shAttAutoMkKey(currentDate, sid);
+  const flagged = LS.getItem(flagKey) || "";
+  if (!flagged) return false;
+  if (getAllMakeupSessions(currentDate, sid).indexOf(flagged) >= 0) {
+    removeMakeupSession(currentDate, sid, flagged);
+    const s = STUDENTS.find(x => x.id === sid);
+    const dayKor = getDayKor(currentDate);
+    const isRegular = s && s.days.includes(dayKor) && getStudentTime(s, dayKor) === flagged;
+    if (!isRegular && getSessStatus(currentDate, sid, flagged) === "P") {
+      setSessStatus(currentDate, sid, flagged, "");
+    }
+  }
+  LS.removeItem(flagKey);
+  return true;
+}
+
+// --- 원생 ↔ 노선 정류장 매칭 / 부 이동 / 출석부 보강 → 차량 자동 보강 ---
+function shNameMatchesStudent(itemName, s) {
+  const nm = String(itemName == null ? "" : itemName);
+  if (!nm || !s) return false;
+  if (nm === s.name || nm === shDisplayName(s)) return true;
+  const base = shBaseName(s.name);
+  const dup = STUDENTS.filter(x => shBaseName(x.name) === base).length > 1;
+  return !dup && shBaseName(nm) === base;
+}
+function shStudentStops(dayKor, s) {
+  const routes = SHUTTLE_ROUTES[dayKor] || {};
+  const picks = [], drops = [];
+  Object.keys(routes).map(Number).sort((a, b) => a - b).forEach(sess => {
+    (routes[sess] || []).forEach((st, idx) => {
+      (st.pick || []).forEach(it => {
+        const nm = typeof it === "object" ? it.name : it;
+        if (shNameMatchesStudent(nm, s)) picks.push({ sess, idx, stop: st.stop, name: nm });
+      });
+      (st.drop || []).forEach(it => {
+        const nm = typeof it === "object" ? it.name : it;
+        if (shNameMatchesStudent(nm, s)) drops.push({ sess, idx, stop: st.stop, name: nm });
+      });
+    });
+  });
+  return { picks, drops };
+}
+function shStudentStopsAnyDay(s) {
+  const all = { picks: [], drops: [] };
+  Object.keys(SHUTTLE_ROUTES).forEach(dayKor => {
+    const r = shStudentStops(dayKor, s);
+    r.picks.forEach(p => all.picks.push(Object.assign({ dayKor }, p)));
+    r.drops.forEach(p => all.drops.push(Object.assign({ dayKor }, p)));
+  });
+  return all;
+}
+function hasShStudentAt(dayKor, sess, idx, type, s) {
+  const st = ((SHUTTLE_ROUTES[dayKor] || {})[sess] || [])[idx];
+  const name = shDisplayName(s);
+  if (st) {
+    const onRoute = (st[type] || []).some(it => {
+      const nm = typeof it === "object" ? it.name : it;
+      if (!shNameMatchesStudent(nm, s)) return false;
+      return !isShRouteRemoved(dayKor, sess, idx, nm);
+    });
+    if (onRoute) return true;
+  }
+  if (getShMakeups(sess, idx).some(m => m.type === type && (m.sid === s.id || m.name === name))) return true;
+  if (getShPerms(dayKor, sess, idx).some(p => p.type === type && (p.id === s.id || p.name === name))) return true;
+  return false;
+}
+// 그 요일·그 부의 어느 정류장이든 그 학생이 이미 들어 있는가
+function shSessionHasStudent(dayKor, sess, type, s) {
+  const stops = (SHUTTLE_ROUTES[dayKor] || {})[sess] || [];
+  for (let idx = 0; idx < stops.length; idx++) {
+    if (hasShStudentAt(dayKor, sess, idx, type, s)) return true;
+  }
+  return false;
+}
+function addShPermRaw(dayKor, sess, idx, type, name, id) {
+  const arr = getShPerms(dayKor, sess, idx);
+  if (arr.some(p => p.type === type && (p.name === name || (id && p.id === id)))) return;
+  const item = { type, name, addedDate: currentDate };
+  if (id) item.id = id;
+  arr.push(item);
+  setShPerms(dayKor, sess, idx, arr);
+}
+function shClearShRemoved(dayKor, s, sess) {
+  const routes = SHUTTLE_ROUTES[dayKor] || {};
+  (routes[sess] || []).forEach((st, idx) => {
+    [...(st.pick || []), ...(st.drop || [])].forEach(it => {
+      const nm = typeof it === "object" ? it.name : it;
+      if (shNameMatchesStudent(nm, s)) removeShRemoved(dayKor, sess, idx, nm);
+    });
+  });
+}
+// 출석부에서 이 부 명단에서 뼈지면 차량에서도 뼈진다(다음 주 같은 요일까지).
+function shRemoveStudentSession(dayKor, s, sess) {
+  const routes = SHUTTLE_ROUTES[dayKor] || {};
+  (routes[sess] || []).forEach((st, idx) => {
+    [...(st.pick || []), ...(st.drop || [])].forEach(it => {
+      const nm = typeof it === "object" ? it.name : it;
+      if (shNameMatchesStudent(nm, s)) addShRemoved(dayKor, sess, idx, nm);
+    });
+    setShPerms(dayKor, sess, idx, getShPerms(dayKor, sess, idx).filter(p => !(p.id === s.id || p.name === shDisplayName(s) || p.name === s.name)));
+  });
+}
+function shRestoreStudentSession(dayKor, s, sess) {
+  shClearShRemoved(dayKor, s, sess);
+  const routes = SHUTTLE_ROUTES[dayKor] || {};
+  (routes[sess] || []).forEach((st, idx) => {
+    setShPerms(dayKor, sess, idx, getShPerms(dayKor, sess, idx).filter(p => !(p.id === s.id || p.name === shDisplayName(s) || p.name === s.name)));
+  });
+}
+// 부 이동:지난 부에서는 빼고, 새 부 승차 정류장(같은 정류장명 우선)·뒤 타임 하차 정류장에 고정 배치.
+function shMoveStudentSession(dayKor, s, oldSess, newSess) {
+  if (!s || !oldSess || !newSess || oldSess === newSess) return;
+  const routes = SHUTTLE_ROUTES[dayKor] || {};
+  const { picks, drops } = shStudentStops(dayKor, s);
+  // 그 요일에 차량을 타지 않는 원생이면 차량 명단은 건드리지 않는다.
+  if (picks.length === 0 && drops.length === 0) return;
+  shRemoveStudentSession(dayKor, s, oldSess);
+  shClearShRemoved(dayKor, s, newSess);
+  const name = shDisplayName(s);
+  const newStops = routes[newSess] || [];
+  if (newStops.length && picks.length && !shSessionHasStudent(dayKor, newSess, "pick", s)) {
+    const pickStop = picks[0].stop || "";
+    let pIdx = newStops.findIndex(st => st.stop === pickStop);
+    if (pIdx < 0) pIdx = 0;
+    addShPermRaw(dayKor, newSess, pIdx, "pick", name, s.id);
+  }
+  if (!drops.length) return;
+  const later = Object.keys(routes).map(Number).filter(n => n > newSess).sort((a, b) => a - b);
+  // 평소 하차 타임이 새 부 이후라면 그 타임을, 아니면 바로 다음 부를 쓴다.
+  const laterDrops = drops.filter(d => d.sess > newSess);
+  const dSess = laterDrops.length ? laterDrops[0].sess : (later.length ? later[0] : newSess);
+  const dStops = routes[dSess] || [];
+  if (!dStops.length) return;
+  if (dSess !== newSess) shClearShRemoved(dayKor, s, dSess);
+  if (shSessionHasStudent(dayKor, dSess, "drop", s)) return;
+  const dropStop = (laterDrops.length ? laterDrops[0].stop : drops[0].stop) || "";
+  let dIdx = dStops.findIndex(st => st.stop === dropStop);
+  if (dIdx < 0) dIdx = 0;
+  addShPermRaw(dayKor, dSess, dIdx, "drop", name, s.id);
+}
+// 출석부 '오늘만 보강' → 그 학생이 차량 탑승 원생이면 오늘 그 부 차량에도 보강을 자동으로 넣는다.
+function addShMakeupAuto(sess, stopIdx, type, name, sid) {
+  const key = `sh:mk:${currentDate}:${sess}:${stopIdx}`;
+  let arr = [];
+  try { arr = JSON.parse(LS.getItem(key) || "[]"); } catch { arr = []; }
+  if (!Array.isArray(arr)) arr = [];
+  if (arr.some(m => m.type === type && m.name === name)) return false;
+  arr.push({ type, name, sid, auto: "att" });
+  LS.setItem(key, JSON.stringify(arr));
+  const regKey = `sh:attMkToSh:${currentDate}:${sid}`;
+  let reg = [];
+  try { reg = JSON.parse(LS.getItem(regKey) || "[]"); } catch { reg = []; }
+  if (!Array.isArray(reg)) reg = [];
+  if (!reg.some(r => r.sess === sess && r.idx === stopIdx && r.type === type)) {
+    reg.push({ sess, idx: stopIdx, type, name });
+    LS.setItem(regKey, JSON.stringify(reg));
+  }
+  return true;
+}
+function linkAttMakeupToShuttle(id, sessKey) {
+  const s = STUDENTS.find(x => x.id === id);
+  if (!s || !sessKey) return "";
+  const newSess = sessIndexOfKey(sessKey);
+  if (!newSess) return "";
+  const any = shStudentStopsAnyDay(s);
+  if (any.picks.length === 0 && any.drops.length === 0) return ""; // 차량을 타지 않는 원생
+  const dayKor = getDayKor(currentDate);
+  const routes = SHUTTLE_ROUTES[dayKor] || {};
+  const today = shStudentStops(dayKor, s);
+  const pickSrc = today.picks[0] || any.picks[0] || null;
+  const dropSrc = today.drops[0] || any.drops[0] || null;
+  const stops = routes[newSess] || [];
+  if (!stops.length) return "";
+  const parts = [];
+  if (pickSrc && !shSessionHasStudent(dayKor, newSess, "pick", s)) {
+    let pIdx = stops.findIndex(st => st.stop === pickSrc.stop);
+    if (pIdx < 0) pIdx = 0;
+    if (addShMakeupAuto(newSess, pIdx, "pick", shDisplayName(s), s.id)) parts.push(`차량 ${newSess}부 승차`);
+  }
+  if (dropSrc) {
+    const later = Object.keys(routes).map(Number).filter(n => n > newSess).sort((a, b) => a - b);
+    const laterDrops = today.drops.filter(d => d.sess > newSess);
+    const dSess = laterDrops.length ? laterDrops[0].sess : (later.length ? later[0] : newSess);
+    const dStops = routes[dSess] || [];
+    if (dStops.length && !shSessionHasStudent(dayKor, dSess, "drop", s)) {
+      const dropStop = (laterDrops.length ? laterDrops[0].stop : dropSrc.stop) || "";
+      let dIdx = dStops.findIndex(st => st.stop === dropStop);
+      if (dIdx < 0) dIdx = 0;
+      if (addShMakeupAuto(dSess, dIdx, "drop", shDisplayName(s), s.id)) parts.push(`차량 ${dSess}부 하차`);
+    }
+  }
+  return parts.length ? parts.join("·") + " 보강 자동 추가" : "";
+}
+function unlinkAttMakeupToShuttle(id) {
+  if (!id) return 0;
+  const regKey = `sh:attMkToSh:${currentDate}:${id}`;
+  let reg = [];
+  try { reg = JSON.parse(LS.getItem(regKey) || "[]"); } catch { reg = []; }
+  if (!Array.isArray(reg)) reg = [];
+  let n = 0;
+  reg.forEach(r => {
+    const key = `sh:mk:${currentDate}:${r.sess}:${r.idx}`;
+    let arr = [];
+    try { arr = JSON.parse(LS.getItem(key) || "[]"); } catch { arr = []; }
+    if (!Array.isArray(arr)) arr = [];
+    const before = arr.length;
+    arr = arr.filter(m => !(m.type === r.type && m.name === r.name && m.auto === "att"));
+    n += before - arr.length;
+    if (arr.length) LS.setItem(key, JSON.stringify(arr));
+    else LS.removeItem(key);
+  });
+  LS.removeItem(regKey);
+  return n;
+}
+// 운행표에서는 이름 뒤에 학년 숫자를 붙여 부른다 (이름7 = 중1, 이름-유 = 유치원)
+function shGradeSuffix(s) {
+  const m = ((s && s.age) || "").match(/\((유|초|중|고)(\d+)\)/);
+  if (!m) return "";
+  const kind = m[1];
+  const n = Number(m[2]);
+  if (kind === "유") return "-유";
+  if (kind === "초") return String(n);
+  if (kind === "중") return String(n + 6);
+  if (kind === "고") return String(n + 9);
+  return "";
+}
+function shDisplayName(s) {
+  if (!s) return "";
+  if (s.name.includes("-") || /[0-9]$/.test(s.name)) return s.name;
+  const suf = shGradeSuffix(s);
+  return suf ? s.name + suf : s.name;
+}
+function shBaseName(name) {
+  return String(name).replace(/-[^-]*$/, "").replace(/[0-9]+$/, "");
+}
+function getShRouteNames(stopIdx, type) {
+  const dayRoutes = SHUTTLE_ROUTES[getDayKor(currentDate)];
+  const stops = (dayRoutes && dayRoutes[shSess]) || [];
+  const st = stops[stopIdx];
+  if (!st) return [];
+  return (st[type] || []).map(it => (typeof it === "object" ? it.name : it));
+}
+let shMkMode = "day"; // "day" = 오늘만 보강, "perm" = 계속 유지(고정)
+let shMkNotice = "";
+
+function openShMkModal(sess, stopIdx, stopName) {
+  // 어느 부 카드에서 + 보강을 눌렀든 그 부 기준으로 모달이 열린다.
+  if (sess === 1 || sess === 2 || sess === 3) shSess = sess;
+  shMkStopIdx = stopIdx;
+  shMkNotice = "";
+  document.getElementById("shMkModalTitle").textContent = `차량 보강 · ${shSess}부 · ${stopName}`;
+  document.getElementById("shMkSearch").value = "";
+  document.getElementById("shMkNameInput").value = "";
+  setShMkManual(false);
+  setShMkType("pick");
+  setShMkMode("day");
+  document.getElementById("shMkModal").classList.add("open");
+}
+function closeShMkModal() {
+  document.getElementById("shMkModal").classList.remove("open");
+}
+function setShMkType(t) {
+  shMkType = t;
+  shMkNotice = "";
+  document.getElementById("shTypePick").classList.toggle("on", t === "pick");
+  document.getElementById("shTypeDrop").classList.toggle("on", t === "drop");
+  renderShMkList();
+  updateShMkAddedInfo();
+}
+function setShMkMode(m) {
+  shMkMode = m;
+  shMkNotice = "";
+  document.getElementById("shModeDay").classList.toggle("on", m === "day");
+  document.getElementById("shModePerm").classList.toggle("on", m === "perm");
+  document.getElementById("shModeNote").textContent = m === "perm"
+    ? `매주 ${getDayKor(currentDate)}요일 · ${shSess}부 · 이 정류장에 계속 남습니다.`
+    : "선택한 날짜에만 표시되고 다음 날 정리됩니다.";
+  renderShMkList();
+  updateShMkAddedInfo();
+}
+function setShMkManual(on) {
+  shMkManual = on;
+  document.getElementById("shMkManualBox").style.display = on ? "block" : "none";
+  document.getElementById("shMkManualBtn").textContent = on ? "직접 입력 접기" : "목록에 없는 학생 직접 입력";
+}
+function toggleShMkManual() {
+  setShMkManual(!shMkManual);
+}
+function renderShMkList() {
+  const listEl = document.getElementById("shMkList");
+  const q = document.getElementById("shMkSearch").value.trim().toLowerCase();
+  const dayKor = getDayKor(currentDate);
+  const routeNames = getShRouteNames(shMkStopIdx, shMkType);
+  const onRoute = new Set(routeNames);
+  const onRouteBase = new Set(routeNames.map(shBaseName));
+  const removedIds = shRemovedIds(dayKor, shSess, shMkStopIdx);
+  const addedNames = getShMakeups(shSess, shMkStopIdx).filter(m => m.type === shMkType).map(m => m.name);
+  const permNames = getShPerms(dayKor, shSess, shMkStopIdx).filter(p => p.type === shMkType).map(p => p.name);
+  const allAdded = [...addedNames, ...permNames];
+  const added = new Set(allAdded);
+  const addedBase = new Set(allAdded.map(shBaseName));
+  // 같은 이름의 원생이 둘 이상이면(예: 김형준) 이름만으로는 동일인이라 단정하지 않는다
+  const baseCount = {};
+  STUDENTS.forEach(s => { const b = shBaseName(s.name); baseCount[b] = (baseCount[b] || 0) + 1; });
+  const candidates = STUDENTS.map(s => ({ s, disp: shDisplayName(s) }))
+    .filter(x => {
+      const hitQ = !q || x.s.name.toLowerCase().includes(q) || x.disp.toLowerCase().includes(q);
+      if (!hitQ) return false;
+      // 명단에서 뺐던 기본 노선 학생은 다시 넣을 수 있다.
+      if (removedIds.has(x.s.id)) return true;
+      if (onRoute.has(x.disp) || onRoute.has(x.s.name)) return false;
+      if (added.has(x.disp) || added.has(x.s.name)) return false;
+      const base = shBaseName(x.s.name);
+      if (baseCount[base] === 1 && (onRouteBase.has(base) || addedBase.has(base))) return false;
+      return true;
+    })
+    .sort((a, b) => a.s.name.localeCompare(b.s.name, "ko"));
+  listEl.innerHTML = "";
+  if (candidates.length === 0) {
+    listEl.innerHTML = '<div class="empty">추가할 수 있는 학생이 없습니다.</div>';
+    return;
+  }
+  candidates.forEach(({ s, disp }) => {
+    const btn = document.createElement("button");
+    btn.className = "modal-item";
+    btn.onclick = () => addShMakeup(s.id, disp);
+    const restoreTag = removedIds.has(s.id) ? " · 기본 노선 복구" : "";
+    btn.innerHTML = `<span><b>${disp}</b> <small>${s.level || "-"}${restoreTag}</small></span><small>${s.days.join("·")} ${s.time}</small>`;
+    listEl.appendChild(btn);
+  });
+}
+function addShMakeup(id, dispName) {
+  const dayKor = getDayKor(currentDate);
+  const typeLabel = shMkType === "pick" ? "승차" : "하차";
+  const stopName = shStopName(shSess, shMkStopIdx);
+  // 기본 노선에서 뺐던 학생을 다시 넣으면 노선 자리로 복구한다.
+  if (shRemovedIds(dayKor, shSess, shMkStopIdx).has(id)) {
+    getShRemoved(dayKor, shSess, shMkStopIdx)
+      .filter(n => { const st = resolveStudentByName(n); return st && st.id === id; })
+      .forEach(n => removeShRemoved(dayKor, shSess, shMkStopIdx, n));
+    shMkNotice = `기본 노선으로 복구: ${dispName}`;
+    logTimelineNow({
+      cat: "roster", source: "차량", action: "복구",
+      title: `${dispName} 기본 노선 복구`,
+      detail: [`${shSess}부`, stopName, typeLabel].filter(Boolean).join(" · ")
+    });
+    renderShMkList();
+    updateShMkAddedInfo();
+    renderShuttle();
+    return;
+  }
+  if (shMkMode === "perm") {
+    if (addShPerm(id, dispName)) {
+      shMkNotice = `고정 추가: ${dispName}`;
+      logTimelineNow({
+        cat: "roster", source: "차량", action: "고정 추가",
+        title: `${dispName} ${typeLabel} 고정 추가`,
+        detail: [`${shSess}부`, stopName, `매주 ${dayKor}요일`, shPermAttNote].filter(Boolean).join(" · ")
+      });
+    }
+    renderShMkList();
+    updateShMkAddedInfo();
+    renderShuttle();
+    return;
+  }
+  const arr = getShMakeups(shSess, shMkStopIdx);
+  if (arr.some(m => m.type === shMkType && m.name === dispName)) return;
+  arr.push({ type: shMkType, name: dispName, sid: id });
+  LS.setItem(`sh:mk:${currentDate}:${shSess}:${shMkStopIdx}`, JSON.stringify(arr));
+  // 차량 '오늘만 보강'→ 오늘 출석부 같은 부에도 보강으로 나오게 한다.
+  const attNote = linkAttMakeup(id);
+  logTimelineNow({
+    cat: "roster", source: "차량", action: "보강",
+    title: `${dispName} ${typeLabel} 보강 추가`,
+    detail: [`${shSess}부`, stopName, "오늘만", attNote].filter(Boolean).join(" · ")
+  });
+  shMkNotice = "";
+  renderShMkList();
+  updateShMkAddedInfo();
+  renderShuttle();
+}
+function updateShMkAddedInfo() {
+  const el = document.getElementById("shMkAddedInfo");
+  const dayKor = getDayKor(currentDate);
+  const arr = getShMakeups(shSess, shMkStopIdx).filter(m => m.type === shMkType);
+  const perms = getShPerms(dayKor, shSess, shMkStopIdx).filter(p => p.type === shMkType);
+  const parts = [];
+  if (shMkNotice) parts.push(shMkNotice);
+  if (arr.length) parts.push(`보강 ${arr.length}명 · ${arr.map(m => m.name).join(", ")}`);
+  if (perms.length) parts.push(`고정 ${perms.length}명 · ${perms.map(p => p.name).join(", ")}`);
+  if (parts.length === 0) {
+    el.classList.remove("has");
+    el.textContent = shMkMode === "perm" ? "누르면 매주 고정으로 추가됩니다." : "학생을 누르면 바로 추가됩니다.";
+    return;
+  }
+  el.classList.add("has");
+  el.textContent = parts.join(" / ");
+}
+function saveShMk() {
+  const input = document.getElementById("shMkNameInput");
+  const name = input.value.trim();
+  if (!name) return;
+  const typeLabel = shMkType === "pick" ? "승차" : "하차";
+  const stopName = shStopName(shSess, shMkStopIdx);
+  if (shMkMode === "perm") {
+    if (addShPerm("", name)) {
+      shMkNotice = `고정 추가: ${name}`;
+      logTimelineNow({
+        cat: "roster", source: "차량", action: "고정 추가",
+        title: `${name} ${typeLabel} 고정 추가`,
+        detail: [`${shSess}부`, stopName, `매주 ${getDayKor(currentDate)}요일`, "직접 입력", shPermAttNote].filter(Boolean).join(" · ")
+      });
+    }
+  } else {
+    const arr = getShMakeups(shSess, shMkStopIdx);
+    if (arr.some(m => m.type === shMkType && m.name === name)) {
+      input.value = "";
+      return;
+    }
+    arr.push({ type: shMkType, name });
+    LS.setItem(`sh:mk:${currentDate}:${shSess}:${shMkStopIdx}`, JSON.stringify(arr));
+    logTimelineNow({
+      cat: "roster", source: "차량", action: "보강",
+      title: `${name} ${typeLabel} 보강 추가`,
+      detail: [`${shSess}부`, stopName, "오늘만", "직접 입력"].filter(Boolean).join(" · ")
+    });
+    shMkNotice = "";
+  }
+  input.value = "";
+  renderShMkList();
+  updateShMkAddedInfo();
+  renderShuttle();
+}
+// --- 차량 운행: 1·2·3부를 부 탭 없이 위에서 아래로 이어서 보여 준다 ---
+const SH_SESS_META = {
+  1: { name: "1부", time: "5시~" },
+  2: { name: "2부", time: "6시 25분~" },
+  3: { name: "3부", time: "7시 57분~" }
+};
+
+// 한 부의 정류장 카드들을 만든다. 카드·칩·보강·고정·제외는 모두 이 부(sess) 기준으로 동작한다.
+function buildShuttleStops(sess, stops, dayKor, flx) {
+  const wrap = document.createElement("div");
+  wrap.className = "sh-stops";
+  stops.forEach((st, idx) => {
+    const card = document.createElement("div");
+    card.className = "sh-stop-card";
+    const head = document.createElement("div");
+    head.className = "sh-stop-head";
+    head.innerHTML = `
+      <div class="sh-stop-left">
+        <span class="sh-stop-time">${st.time}</span>
+        <span class="sh-stop-name">${st.stop}</span>
+      </div>
+      <button class="add-makeup-btn" onclick="openShMkModal(${sess}, ${idx}, '${st.stop}')">+ 보강</button>
+    `;
+    card.appendChild(head);
+    const cols = document.createElement("div");
+    cols.className = "sh-cols";
+    const makeups = getShMakeups(sess, idx);
+    const removedNames = getShRemoved(dayKor, sess, idx);
+    [ ["drop", "하차 (내림)"], ["pick", "승차 (탐)"]].forEach(([type, label]) => {
+      const col = document.createElement("div");
+      col.innerHTML = `<div class="sh-col-label ${type}">${label}</div>`;
+      const list = document.createElement("div");
+      list.className = "sh-chips";
+      let count = 0;
+      (st[type] || []).forEach(item => {
+        const isObj = typeof item === "object";
+        const name = isObj ? item.name : item;
+        const itemFlex = isObj ? item.flex : null;
+        if (itemFlex && flx && flx !== itemFlex) return;
+        if (removedNames.includes(name)) return; // 이 요일·이 정류장 명단에서 뼈 둔 학생
+        count++;
+        const stVal = getShStatus(sess, idx, type, name);
+        const pending = shRmPending === `${sess}:${idx}:${type}:${name}`;
+        const btn = document.createElement("button");
+        btn.className = `sh-chip ${type}` + (itemFlex ? " flex" : "") + (stVal === "O" ? " boarded" : stVal === "W" ? " walk" : stVal === "K" ? " foot" : stVal === "A" ? " absent" : "") + (pending ? " confirming" : "");
+        btn.onclick = () => cycleShStatus(sess, idx, type, name);
+        let badge = "";
+        if (stVal === "O") badge = `<span class="sh-badge ok">✓ ${type === "pick" ? "탑승" : "하차"}</span>`;
+        else if (stVal === "W") badge = `<span class="sh-badge walk">자차</span>`;
+        else if (stVal === "K") badge = `<span class="sh-badge foot">도보</span>`;
+        else if (stVal === "A") badge = `<span class="sh-badge abs">결석</span>`;
+        else if (itemFlex) badge = `<span class="sh-badge flx">${itemFlex}부</span>`;
+        if (pending) {
+          btn.innerHTML = `<span class="sh-chip-name">${name}</span><span class="sh-chip-right">${badge}</span>`
+            + `<span class="sh-confirm sh-confirm-row"><span class="sh-confirm-del" onclick="confirmShRouteRemove(event, ${sess}, ${idx}, '${type}', '${name}')">삭제</span><span class="sh-confirm-cancel" onclick="cancelShRouteRemove(event)">취소</span></span>`;
+        } else {
+          btn.innerHTML = `<span class="sh-chip-name">${name}</span><span class="sh-chip-right">${badge}<span class="sh-del" title="명단에서 빼기" onclick="askShRouteRemove(event, ${sess}, ${idx}, '${type}', '${name}')">✕</span></span>`;
+        }
+        list.appendChild(btn);
+      });
+      // 같은 요일 계속 유지(고정)로 넣은 학생
+      getShPerms(dayKor, sess, idx).forEach((p, pIdx) => {
+        if (p.type !== type) return;
+        count++;
+        const stVal = getShStatus(sess, idx, type, p.name);
+        const btn = document.createElement("div");
+        btn.className = "sh-chip perm" + (stVal === "O" ? " boarded" : stVal === "W" ? " walk" : stVal === "K" ? " foot" : stVal === "A" ? " absent" : "");
+        btn.onclick = () => cycleShStatus(sess, idx, type, p.name);
+        const badge = stVal === "O" ? `<span class="sh-badge ok">✓ ${type === "pick" ? "탑승" : "하차"}</span>`
+          : stVal === "W" ? `<span class="sh-badge walk">자차</span>`
+          : stVal === "K" ? `<span class="sh-badge foot">도보</span>`
+          : stVal === "A" ? `<span class="sh-badge abs">결석</span>`
+          : (p.addedDate === currentDate ? `<span class="sh-badge perm">고정</span>` : "");
+        btn.innerHTML = `<span>${p.name}</span><span class="sh-chip-right">${badge}<span class="makeup-del" title="고정 취소" onclick="removeShPerm(event, ${sess}, ${idx}, ${pIdx})">✕</span></span>`;
+        list.appendChild(btn);
+      });
+      makeups.forEach((mk, mIdx) => {
+        if (mk.type !== type) return;
+        count++;
+        const stVal = getShStatus(sess, idx, type, `mk:${mk.name}`);
+        const btn = document.createElement("div");
+        btn.className = "sh-chip makeup" + (stVal === "O" ? " boarded" : stVal === "W" ? " walk" : stVal === "K" ? " foot" : stVal === "A" ? " absent" : "");
+        btn.onclick = () => cycleShStatus(sess, idx, type, `mk:${mk.name}`);
+        const badge = stVal === "O" ? `<span class="sh-badge ok">✓ ${type === "pick" ? "탑승" : "하차"}</span>` : stVal === "W" ? `<span class="sh-badge walk">자차</span>` : stVal === "K" ? `<span class="sh-badge foot">도보</span>` : stVal === "A" ? `<span class="sh-badge abs">결석</span>` : `<span class="sh-badge mk">보강</span>`;
+        btn.innerHTML = `<span>${mk.name}</span><span class="sh-chip-right">${badge}<span class="makeup-del" onclick="removeShMakeup(event, ${sess}, ${idx}, ${mIdx})">✕</span></span>`;
+        list.appendChild(btn);
+      });
+      if (count === 0) {
+        list.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:6px 2px;">없음</div>`;
+      }
+      col.appendChild(list);
+      cols.appendChild(col);
+    });
+    card.appendChild(cols);
+    wrap.appendChild(card);
+  });
+  return wrap;
+}
+
+function renderShuttle() {
+  if (window.LS && !LS.hasDate(currentDate)) {
+    const box = document.getElementById("shStopsContainer");
+    if (box) box.innerHTML = '<div class="empty">불러오는 중…</div>';
+    LS.ensureDate(currentDate).then(function () { renderShuttle(); });
+    return;
+  }
+  const dayKor = getDayKor(currentDate);
+  document.getElementById("shDateLabel").textContent = `${currentDate} (${dayKor})`;
+  const hasFlexDay = (dayKor === "월" || dayKor === "금");
+  const flexBar = document.getElementById("shFlexBar");
+  flexBar.style.display = hasFlexDay ? "flex" : "none";
+  const flexTitleEl = document.getElementById("shFlexTitle");
+  if (flexTitleEl) {
+    const flexNm = shFlexName();
+    flexTitleEl.textContent = flexNm ? `🔵 ${flexNm} (유동 학생) 오늘 탑승 부` : "🔵 유동 학생 · 오늘 탑승 부";
+  }
+
+  const flx = getShFlex();
+  if (hasFlexDay) {
+    document.getElementById("shFlxNone").classList.toggle("on", flx === "");
+    document.getElementById("shFlx1").classList.toggle("on", flx === "1");
+    document.getElementById("shFlx2").classList.toggle("on", flx === "2");
+  }
+  const container = document.getElementById("shStopsContainer");
+  const dayRoutes = SHUTTLE_ROUTES[dayKor];
+  if (!dayRoutes) {
+    container.innerHTML = `<div class="empty">${dayKor}요일은 정규 차량 운행이 없습니다.</div>`;
+    return;
+  }
+  const shownSessions = [1, 2, 3].filter(sess => (dayRoutes[sess] || []).length > 0);
+  container.innerHTML = "";
+  if (!shownSessions.length) {
+    container.innerHTML = `<div class="empty">${dayKor}요일은 정규 차량 운행이 없습니다.</div>`;
+    return;
+  }
+  shownSessions.forEach((sess, order) => {
+    if (order > 0) {
+      const divider = document.createElement("div");
+      divider.className = "sh-sess-divider";
+      container.appendChild(divider);
+    }
+    const block = document.createElement("div");
+    block.className = "sh-sess-block";
+    block.setAttribute("data-sess", String(sess));
+    const meta = SH_SESS_META[sess] || { name: `${sess}부`, time: "" };
+    const head = document.createElement("div");
+    head.className = "sh-sess-head";
+    head.innerHTML = `<span class="sh-sess-name">${meta.name}</span><span class="sh-sess-dot">·</span><span class="sh-sess-time">${meta.time}</span>`;
+    block.appendChild(head);
+    block.appendChild(buildShuttleStops(sess, dayRoutes[sess], dayKor, flx));
+    container.appendChild(block);
+  });
+}
+
+// 스크롤 이벤트는 window 로 올라가지 않으므로(버블링 없음) capture 로 받아
+// .app 컨테이너·중첩 가로 스크롤 어느 쪽에서 나도 저장 예약이 걸리게 한다.
+document.addEventListener("scroll", scheduleSaveUiScroll, { passive: true, capture: true });
+window.addEventListener("pagehide", function () { flushAllPendingLogs(); saveUiScroll(); });
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "hidden") { flushAllPendingLogs(); saveUiScroll(); }
+});
+
+// 로그인 + 오늘/어제/perm/log 스냅숏을 받은 뒤 app-boot.js 가 부른다.
+function boot() {
+cleanupStaleUiScroll();
+ensureTimelineSeed();
+// 오늘 저장된 차량 운행 위치가 있으면 그 부부터 시작한다.
+// 날짜가 지난 저장값이면 1부부터 연다.
+(function restoreShuttleSessionForBoot() {
+  const raw = parseUiScroll("shuttle");
+  if (!raw) return;
+  if (raw.date !== getTodayStr()) { shSess = 1; return; }
+  const n = Number(raw.s);
+  if (n >= 1 && n <= 3) shSess = n;
+})();
+// 앱을 열면 차량 운행 탭부터 보인다.
+switchTab("shuttle");
+}
+window.boot = boot;
+</script>
+<script src="app-boot.js"></script>
+</body>
+</html>

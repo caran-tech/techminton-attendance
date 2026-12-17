@@ -223,14 +223,20 @@
   }
 
   /* ---------- 스냅숏 → 캐시 ---------- */
+  // RTDB 는 0부터 빈틈없는 숫자 키를 배열로 돌려준다(정류장 번호 0,1,2 …).
+  // 그래서 배열·객체 모두 한 단계씩 내려가고, 배열이 통째로 값인 키(sh:mk·att:permAdd …)만 잎으로 본다.
   function fillPath(p, v, out) {
+    if (v === null || v === undefined) return;   // 배열 틈의 빈 자리(null)는 없는 노드다
     var k = keyForPath(p);
     var objLeaf = k && (OBJECT_LEAF.test(k) || k === "log:timeline");
-    if (v === null || typeof v !== "object" || Array.isArray(v) || objLeaf) {
-      if (k) out[k] = toLocal(k, v);
+    if (v !== null && typeof v === "object" && !objLeaf) {
+      var segs = Array.isArray(v)
+        ? v.map(function (_, i) { return String(i); })
+        : Object.keys(v);
+      segs.forEach(function (seg) { fillPath(p.concat([seg]), v[seg], out); });
       return;
     }
-    Object.keys(v).forEach(function (seg) { fillPath(p.concat([seg]), v[seg], out); });
+    if (k) out[k] = toLocal(k, v);
   }
 
   function selfRecentKey(k) {

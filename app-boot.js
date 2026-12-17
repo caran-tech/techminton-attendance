@@ -240,7 +240,7 @@
   }
   function verTag() { return window.APP_VERSION ? "\nv" + window.APP_VERSION : ""; }
   function loginSmall() {
-    if (isStandalone()) return "홈화면 앱에서는 구글 로그인 창이 열리지 않아 같은 창에서 이동합니다." + verTag();
+    if (isStandalone()) return "홈화면 앱에서도 로그인 창이 열립니다. 창이 안 열리면 같은 창에서 이동합니다." + verTag();
     if (isInAppBrowser()) return "앱 안 브라우저에서는 구글이 로그인을 막습니다. 아이폰 '사파리'로 열어 주세요." + verTag();
     return "처음 한 번만 로그인하면 이 기기에서는 다시 묻지 않습니다." + verTag();
   }
@@ -258,7 +258,7 @@
     gateBtn.textContent = "테크민턴 계정으로 로그인";
   }
 
-  // 리다이렉트 폴백 — 팝업을 쓸 수 없을 때만(홈화면 앱·팝업 차단)
+  // 리다이렉트 폴백 — 팝업을 쓸 수 없을 때만(팝업 차단·미지원 환경)
   function redirectLogin(why) {
     if (loginTimer) { clearTimeout(loginTimer); loginTimer = null; }
     if (gateBtn) { gateBtn.disabled = true; gateBtn.textContent = "이동 중…"; }
@@ -321,9 +321,10 @@
     if (gateBtn) { gateBtn.disabled = true; gateBtn.textContent = "로그인 중…"; }
     setLoginMsg("", false);
 
-    // 홈화면 앱(standalone)은 팝업이 안 되므로 리다이렉트로 바로 간다
-    if (isStandalone()) { redirectLogin(""); return; }
-
+    // 홈화면 앱(standalone)도 먼저 팝업을 시도한다.
+    // iOS standalone 에서 리다이렉트는 authDomain(firebaseapp.com) 저장소가 격리돼
+    // 돌아와도 세션이 유지되지 않아 '로그인 화면 반복'이 된다(2026-12-18).
+    // 팝업을 못 여는 환경에서만 아래 popupLogin 안에서 리다이렉트로 넘긴다.
     popupLogin();
 
     // 어느 쪽도 응답이 없을 때 버튼이 잠긴 채로 남지 않게 하는 안전장치

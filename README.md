@@ -29,11 +29,14 @@
   iOS 사파리(ITP)는 `authDomain`(`techminton-league.firebaseapp.com`)의 저장소를 사이트 도메인과
   다른 것으로 보고 막기 때문에, `signInWithRedirect` 로 돌아오면 로그인 상태가 풀려
   **로그인 화면만 되풀이**됐습니다.
-- `signInWithRedirect` 는 **팝업 차단(`auth/popup-blocked`)·미지원 환경·홈 화면 앱(standalone)** 에서만 폴백으로 씁니다.
+- `signInWithRedirect` 는 **팝업 차단(`auth/popup-blocked`)·미지원 환경** 에서만 폴백으로 씁니다.
+  **홈 화면 앱(standalone)에서도 먼저 팝업**을 씁니다(2026-12-18 v1.0.4).
+  iOS standalone 은 `firebaseapp.com` 리다이렉트 복귀 시 저장소가 격리돼 세션이 남지 않기 때문입니다.
 - 팝업 실패·리다이렉트 오류는 로그인 화면에 원인 코드를 그대로 보여 줍니다(무반응·무한루프 방지).
   90초 무응답·창 복귀 시 버튼이 스스로 풀리고, 화면 아래 **`로그인 정보 지우고 처음부터`** 로 세션을 비울 수 있습니다.
 - 파일을 고치면 `index.html` 의 `?v=` 값과 `sw.js` 의 `VERSION`·`SHELL` 을 함께 올려야 아이폰이 새 파일을 바로 받습니다.
-- 홈 화면 앱(standalone)에서 리다이렉트가 계속 풀리면 근본 해결은 `authDomain` 을 같은 도메인으로 두는 것입니다(커스텀 도메인 필요).
+- 홈 화면 앱에서 팝업도 막히면 `manifest.webmanifest` 의 `display` 를 `standalone` → `browser` 로 바꾸는 대안이 있습니다(앱처럼 안 보이고 사파리 주소창이 보임).
+  더 근본적인 해결은 `authDomain` 을 같은 도메인으로 두는 것입니다(커스텀 도메인 필요).
 
 ## 처음 한 번 설정 (사용자)
 

@@ -7,19 +7,23 @@
  *  · Firebase(다른 도메인) 요청·로그인 리다이렉트는 절대 건드리지 않는다(same-origin GET 만 처리).
  *  · 범위는 이 폴더(/techminton-attendance/) 안으로 한정된다 — 리그 앱(/)의 sw.js 와 겹치지 않는다.
  */
-const VERSION = "tm-att-v6";   // 2026-12-18 홈 화면 아이콘을 사파리(일반 브라우저) 모드로 (v1.0.5)
+const VERSION = "tm-att-v7";   // 2026-12-18 장부 아이콘 세트(6종) 적용 (v1.0.6)
 const SHELL = [
   "./",
   "./index.html",
   "./firebase-config.js",
-  "./firebase-config.js?v=1.0.5",
+  "./firebase-config.js?v=1.0.6",
   "./store.js",
-  "./store.js?v=1.0.5",
+  "./store.js?v=1.0.6",
   "./app-boot.js",
-  "./app-boot.js?v=1.0.5",
+  "./app-boot.js?v=1.0.6",
   "./manifest.webmanifest",
+  "./favicon.svg",
+  "./favicon-32.png",
+  "./apple-touch-icon.png",
   "./icon-192.png",
   "./icon-512.png",
+  "./icon-maskable-512.png",
   "./vendor/firebase-app-compat.js",
   "./vendor/firebase-auth-compat.js",
   "./vendor/firebase-database-compat.js"

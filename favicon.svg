@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="테크민턴 출석부">
+<defs><linearGradient id="bg" x1="0.1" y1="0" x2="0.82" y2="1">
+<stop offset="0" stop-color="#FFC44D"/><stop offset="0.55" stop-color="#F2A31F"/><stop offset="1" stop-color="#CB7E08"/>
+</linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<g transform="translate(256,285) scale(1.12) translate(-256,-285)">
+  <path d="M 92 196 C 146 178 208 180 256 198 L 256 388 C 208 370 146 368 92 386 Z" fill="#FFFFFF"/>
+  <path d="M 420 196 C 366 178 304 180 256 198 L 256 388 C 304 370 366 368 420 386 Z" fill="#FFFFFF"/>
+  <path d="M 92 386 C 146 368 208 370 256 388 L 256 404 C 208 386 146 384 92 402 Z" fill="#000000" fill-opacity="0.10"/>
+  <path d="M 420 386 C 366 368 304 370 256 388 L 256 404 C 304 386 366 384 420 402 Z" fill="#000000" fill-opacity="0.10"/>
+  <g stroke="#8FA2B8" stroke-opacity="0.45" stroke-width="10" stroke-linecap="round">
+    <line x1="124" y1="244" x2="226" y2="257"/>
+    <line x1="124" y1="292" x2="226" y2="305"/>
+    <line x1="124" y1="340" x2="226" y2="353"/>
+    <line x1="286" y1="257" x2="388" y2="244"/>
+    <line x1="286" y1="353" x2="388" y2="340"/>
+  </g>
+  <path d="M 256 198 L 256 388" stroke="#8FA2B8" stroke-opacity="0.30" stroke-width="8"/>
+  <path d="M 302 300 L 324 324 L 370 268" fill="none" stroke="#15803D" stroke-width="22"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>

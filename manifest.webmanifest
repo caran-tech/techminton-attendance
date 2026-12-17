@@ -7,7 +7,7 @@
   "start_url": "./index.html",
   "scope": "./",
   "id": "/techminton-attendance/",
-  "display": "standalone",
+  "display": "browser",
   "orientation": "portrait",
   "background_color": "#f6f7f9",
   "theme_color": "#f6f7f9",

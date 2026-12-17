@@ -6,7 +6,23 @@
 <title>테크민턴 출석부 차량 운행</title>
 <meta name="description" content="태전 테크민턴 출석부 · 차량 운행">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#16a34a">
+<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<script>
+  /* 📱 상·하단 바깥 배경(상태바·주소창)을 지금 테마의 본문 배경색(--bg)과 똑같이 맞춘다.
+     초록 띠가 생기지 않게 하고, 시스템 라이트/다크가 바뀌면 바로 따라간다. */
+  (function () {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    function apply() {
+      var color = mq.matches ? '#0f1115' : '#f6f7f9';
+      var list = document.querySelectorAll('meta[name="theme-color"]');
+      for (var i = 0; i < list.length; i++) list[i].setAttribute('content', color);
+    }
+    apply();
+    if (mq.addEventListener) mq.addEventListener('change', apply);
+    else if (mq.addListener) mq.addListener(apply);
+  })();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -16,6 +32,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <style>
   :root {
+    color-scheme: light dark;
     --bg: #f6f7f9;
     --card: #ffffff;
     --text: #111827;

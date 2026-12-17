@@ -7,23 +7,23 @@
  *  · Firebase(다른 도메인) 요청·로그인 리다이렉트는 절대 건드리지 않는다(same-origin GET 만 처리).
  *  · 범위는 이 폴더(/techminton-attendance/) 안으로 한정된다 — 리그 앱(/)의 sw.js 와 겹치지 않는다.
  */
-const VERSION = "tm-att-v7";   // 2026-12-18 장부 아이콘 세트(6종) 적용 (v1.0.6)
+const VERSION = "tm-att-v8";   // 2026-12-18 아이콘 캐시 버스팅(?v=107) 적용 (v1.0.7)
 const SHELL = [
   "./",
   "./index.html",
   "./firebase-config.js",
-  "./firebase-config.js?v=1.0.6",
+  "./firebase-config.js?v=1.0.7",
   "./store.js",
-  "./store.js?v=1.0.6",
+  "./store.js?v=1.0.7",
   "./app-boot.js",
-  "./app-boot.js?v=1.0.6",
+  "./app-boot.js?v=1.0.7",
   "./manifest.webmanifest",
-  "./favicon.svg",
-  "./favicon-32.png",
-  "./apple-touch-icon.png",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./icon-maskable-512.png",
+  "./favicon.svg?v=107",
+  "./favicon-32.png?v=107",
+  "./apple-touch-icon.png?v=107",
+  "./icon-192.png?v=107",
+  "./icon-512.png?v=107",
+  "./icon-maskable-512.png?v=107",
   "./vendor/firebase-app-compat.js",
   "./vendor/firebase-auth-compat.js",
   "./vendor/firebase-database-compat.js"

@@ -292,14 +292,22 @@
     return ["log:timeline"];
   }
 
-  function scheduleNotify(date) {
+  var notifyExternal = false;
+  // external = 다른 기기가 바꾼 값이 섞여 있다(내가 쓴 값의 메아리만 있으면 다시 그리지 않는다)
+  function scheduleNotify(date, external) {
     notifyDate = date || notifyDate;
+    notifyExternal = notifyExternal || !!external;
     if (notifyTimer) return;
     notifyTimer = setTimeout(function () {
       notifyTimer = null;
-      var d = notifyDate; notifyDate = null;
-      if (changeHandler) changeHandler({ date: d });
+      var d = notifyDate, ext = notifyExternal;
+      notifyDate = null; notifyExternal = false;
+      if (changeHandler) changeHandler({ date: d, external: ext });
     }, 150);
+  }
+  function anyExternal(keys) {
+    for (var i = 0; i < keys.length; i++) { if (!selfRecentKey(keys[i])) return true; }
+    return false;
   }
 
   /* ---------- 날짜/월 구독 ---------- */
@@ -314,13 +322,13 @@
         var changed = applyDate(date, snap.val());
         loadedDates[date] = true;
         if (!settled) { settled = true; resolve(true); }
-        if (changed.length) scheduleNotify(date);
+        if (changed.length) scheduleNotify(date, anyExternal(changed));
       }, function () {
         // 규칙 거부·네트워크 실패 — 기기에 있던 값으로 계속 쓴다
         loadedDates[date] = true;
         if (!settled) { settled = true; resolve(false); }
         try { ref.off("value", handler); } catch (e) {}
-        scheduleNotify(date);
+        scheduleNotify(date, true);
       });
     });
     return datePromises[date];
@@ -356,7 +364,7 @@
       permRef.on("value", function (snap) {
         var changed = applyPerm(snap.val());
         if (!settled) { settled = true; resolve(true); }
-        if (changed.length) scheduleNotify(null);
+        if (changed.length) scheduleNotify(null, anyExternal(changed));
       }, function () {
         if (!settled) { settled = true; resolve(false); }
       });
@@ -371,7 +379,7 @@
       logRef.on("value", function (snap) {
         var changed = applyLog(snap.val());
         if (!settled) { settled = true; resolve(true); }
-        if (changed.length) scheduleNotify(null);
+        if (changed.length) scheduleNotify(null, anyExternal(changed));
       }, function () {
         if (!settled) { settled = true; resolve(false); }
       });

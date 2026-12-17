@@ -185,7 +185,7 @@
   /* ---------- 다른 기기 변경 → 다시 그리기 ---------- */
   function onRemoteChange(info) {
     if (!appReady) return;
-    if (LS.selfRecentAny(1600)) return;                 // 내가 쓴 값이 되돌아온 것
+    if (info && info.external === false) return;      // 내가 쓴 값의 메아리만 왔다
     var cur = (typeof currentDate !== "undefined") ? currentDate : "";
     var tab = (typeof activeTab !== "undefined") ? activeTab : "";
     if (info && info.date && info.date !== cur && tab !== "monthly") return;

@@ -238,7 +238,7 @@
     var ua = navigator.userAgent || "";
     return /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|everytime|Toss|; wv\)/i.test(ua);
   }
-  function verTag() { return window.APP_VERSION ? " · v" + window.APP_VERSION : ""; }
+  function verTag() { return window.APP_VERSION ? "\nv" + window.APP_VERSION : ""; }
   function loginSmall() {
     if (isStandalone()) return "홈화면 앱에서는 구글 로그인 창이 열리지 않아 같은 창에서 이동합니다." + verTag();
     if (isInAppBrowser()) return "앱 안 브라우저에서는 구글이 로그인을 막습니다. 아이폰 '사파리'로 열어 주세요." + verTag();

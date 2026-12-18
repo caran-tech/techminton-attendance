@@ -508,6 +508,28 @@
   @media (prefers-color-scheme: dark) {
     .makeup-tag.perm { background: #2e1065; color: #ddd6fe; }
   }
+  /* 시작일 전 신규 원생: 주황색 'MM/DD 시작 예정' 뱃지 + 보강 검색 목록 강조 (v1.0.19) */
+  .future-badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.45;
+    background: #ffedd5;
+    color: #c2410c;
+    border: 1px solid #fb923c;
+    margin-left: 4px;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  .modal-item.future-start {
+    background: #fffbeb;
+    border-color: #fb923c;
+  }
+  .modal-item.future-start small { color: #9a3412; }
+  /* 오늘 출석 카드: 이름(.stu-name)은 말줄임이라 뱃지는 .stu-top 형제로 따로 둔다. */
+  .stu-top .future-badge { margin-left: 0; flex: 0 0 auto; }
   /* 오늘 출석 카드: 삭제 / 부 이동 */
   .stu-ctl { display: inline-flex; align-items: center; gap: 4px; }
   .stu-del,
@@ -1585,8 +1607,8 @@
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
-<script src="firebase-config.js?v=1.0.18"></script>
-<script src="store.js?v=1.0.18"></script>
+<script src="firebase-config.js?v=1.0.19"></script>
+<script src="store.js?v=1.0.19"></script>
 <script>
 var STUDENTS = [];        /* 로그인 뒤 attendance/roster 에서 채운다 */
 var SHUTTLE_ROUTES = {};  /* 로그인 뒤 attendance/roster/routes 에서 채운다 */
@@ -1712,6 +1734,34 @@ function getDayKor(dateStr) {
   return DAY_NAMES[new Date(y, m - 1, d).getDay()];
 }
 
+// --- 시작 예정일(신규 원생) ---
+// 원생 데이터에 startDate("YYYY-MM-DD")가 있으면 그 날부터만 정규 명단에 나온다.
+// 아직 RTDB 명단에 startDate가 없는 원생은 아래 기본값으로 먼저 적용한다.
+const DEFAULT_START_DATES = {
+  "81d18b9c-971f-48e1-a742-ec2b348c75de": "2026-12-28"   // 김예서
+};
+function getStudentStartDate(s) {
+  if (!s) return "";
+  return s.startDate || DEFAULT_START_DATES[s.id] || "";
+}
+// 그 날짜가 아직 시작일 전인가 (dateStr < startDate)
+function isBeforeStartDate(s, dateStr) {
+  const sd = getStudentStartDate(s);
+  const d = dateStr || currentDate;
+  return Boolean(sd && d < sd);
+}
+// 주황색 뱃지 문구: "MM/DD 시작 예정"
+function startBadgeText(s) {
+  const sd = getStudentStartDate(s);
+  if (!sd || sd.length < 10) return "";
+  return `${Number(sd.slice(5, 7))}/${Number(sd.slice(8, 10))} 시작 예정`;
+}
+// 차량 운행표의 이름(예: 김예서6)이 시작일 전 원생인가
+function isShNameBeforeStart(name, dateStr) {
+  const st = resolveStudentByName(name);
+  return st ? isBeforeStartDate(st, dateStr || currentDate) : false;
+}
+
 function keyFor(dateStr, id) {
   return `att:${dateStr}:${id}`;
 }
@@ -1819,10 +1869,11 @@ function attStudentSessions(dateStr, s) {
   const out = [];
   SESSIONS.forEach(sess => {
     const del = getAttPermDel(dayKor, sess.key).includes(s.id);
-    const isReg = s.days.includes(dayKor) && getStudentTime(s, dayKor) === sess.key && !del
+    const beforeStart = isBeforeStartDate(s, dateStr);
+    const isReg = !beforeStart && s.days.includes(dayKor) && getStudentTime(s, dayKor) === sess.key && !del
       && !isDayHidden(dateStr, s, sess.key);
     const isMk = getAllMakeupSessions(dateStr, s.id).indexOf(sess.key) >= 0;
-    const isPerm = !del && getAttPermAdd(dayKor, sess.key).includes(s.id);
+    const isPerm = !beforeStart && !del && getAttPermAdd(dayKor, sess.key).includes(s.id);
     if (isReg) out.push({ key: sess.key, label: sess.label, kind: "reg" });
     else if (isMk) out.push({ key: sess.key, label: sess.label, kind: "mk" });
     else if (isPerm) out.push({ key: sess.key, label: sess.label, kind: "perm" });
@@ -1838,7 +1889,9 @@ function attStudentWhereText(dateStr, s) {
   return parts.join(" · ");
 }
 // 그 요일·그 부에 원래 속해 있는 원생인가 (정규 수업 또는 고정 추가)
-function attBelongsTo(s, dayKor, sess) {
+// 시작일 전이면 정규 명단에 속하지 않는다(보강으로 넣은 경우에만 표시).
+function attBelongsTo(s, dayKor, sess, dateStr) {
+  if (isBeforeStartDate(s, dateStr || currentDate)) return false;
   if (s.days.includes(dayKor) && getStudentTime(s, dayKor) === sess) return true;
   return getAttPermAdd(dayKor, sess).includes(s.id);
 }
@@ -1883,9 +1936,10 @@ function renderMakeupList() {
   const delIds = new Set(getAttPermDel(dayKor, modalSessKey));
   const permIds = new Set(getAttPermAdd(dayKor, modalSessKey));
   const rows = STUDENTS.map(s => {
-    const isRegularHere = s.days.includes(dayKor) && getStudentTime(s, dayKor) === modalSessKey;
+    const beforeStart = isBeforeStartDate(s, currentDate);
+    const isRegularHere = !beforeStart && s.days.includes(dayKor) && getStudentTime(s, dayKor) === modalSessKey;
     const isMakeupHere = getAllMakeupSessions(currentDate, s.id).indexOf(modalSessKey) >= 0;
-    const isPermHere = permIds.has(s.id) && !delIds.has(s.id);
+    const isPermHere = !beforeStart && permIds.has(s.id) && !delIds.has(s.id);
     const restore = delIds.has(s.id) && (isRegularHere || permIds.has(s.id));
     return { s, restore, hidden: !restore && (isRegularHere || isMakeupHere || isPermHere) };
   }).filter(x => {
@@ -1899,9 +1953,11 @@ function renderMakeupList() {
   }
   rows.forEach(({ s, restore }) => {
     const btn = document.createElement("button");
-    btn.className = "modal-item";
+    const future = isBeforeStartDate(s, currentDate);
+    btn.className = "modal-item" + (future ? " future-start" : "");
     btn.onclick = () => addMakeup(s.id, modalSessKey);
-    btn.innerHTML = `<span><b>${s.name}</b> <small>${s.level || "-"}${restore ? " · 빼둔 원생" : ""}</small></span><small>${s.days.join("·")} ${s.time}</small>`;
+    const futureTag = future ? ` <span class="future-badge">${startBadgeText(s)}</span>` : "";
+    btn.innerHTML = `<span><b>${s.name}</b>${futureTag} <small>${s.level || "-"}${restore ? " · 빼둔 원생" : ""}</small></span><small>${s.days.join("·")} ${s.time}</small>`;
     listEl.appendChild(btn);
   });
 }
@@ -2094,6 +2150,7 @@ function attSessStoreKey(dateStr, id, sessKey) {
 // 그 요일에 원래(고정 이동 반영) 다니는 부
 function attHomeSessKey(dateStr, s) {
   if (!s) return "";
+  if (isBeforeStartDate(s, dateStr)) return "";   // 시작일 전에는 정규 부 명단에 속하지 않는다
   return attEffectiveSessKey(s, getDayKor(dateStr));
 }
 // 예전 단일값이 어느 부 것인지: 그날 보강으로 온 부 → 원래 부
@@ -2318,14 +2375,15 @@ function renderToday() {
 
   const perSess = SESSIONS.map(sess => {
     const delIds = new Set(getAttPermDel(dayKor, sess.key));
-    const regInSess = STUDENTS.filter(s => getStudentTime(s, dayKor) === sess.key
+    const regInSess = STUDENTS.filter(s => !isBeforeStartDate(s, currentDate)
+      && getStudentTime(s, dayKor) === sess.key
       && (showAll || s.days.includes(dayKor))
       && !delIds.has(s.id)
       && !isDayHidden(currentDate, s, sess.key));
     const permEntries = getAttPermEntries(dayKor, sess.key)
       .filter(e => !delIds.has(e.id))
       .map(e => ({ s: STUDENTS.find(x => x.id === e.id), addedDate: e.addedDate }))
-      .filter(x => x.s && !regInSess.some(r => r.id === x.s.id))
+      .filter(x => x.s && !isBeforeStartDate(x.s, currentDate) && !regInSess.some(r => r.id === x.s.id))
       .filter(x => !isDayHidden(currentDate, x.s, sess.key));
     const mkInSess = STUDENTS.filter(s => getAllMakeupSessions(currentDate, s.id).indexOf(sess.key) >= 0
       && !regInSess.some(r => r.id === s.id)
@@ -2395,6 +2453,7 @@ function renderToday() {
         btn.onclick = () => cycleStatus(s.id, sess.key);
         const statusText = st === "P" ? "✓ 출석" : st === "A" ? "✕ 결석" : "미체크";
         const gradeShort = (s.age.match(/\(([^)]+)\)/) || ["", ""])[1];
+        const futureTag = isBeforeStartDate(s, currentDate) ? `<span class="future-badge">${startBadgeText(s)}</span>` : "";
         const tag = kind === "mk" ? '<span class="makeup-tag">보강</span>'
           : kind === "perm" && addedDate === currentDate ? '<span class="makeup-tag perm">고정</span>' : "";
         const cardKey = `${sess.key}|${s.id}`;
@@ -2409,7 +2468,7 @@ function renderToday() {
           : "";
         btn.innerHTML = `
           <div class="stu-top">
-            <span class="stu-name">${s.name}${tag}</span>
+            <span class="stu-name">${s.name}${tag}</span>${futureTag}
             <span class="stu-badge">${statusText}</span>
           </div>
           ${moveRow}
@@ -3347,7 +3406,8 @@ function linkAttMakeup(sid) {
   if (!sessKey) return "";
   const dayKor = getDayKor(currentDate);
   // 오늘 그 부가 이미 정규 수업이면 출석부에는 보강으로 넣지 않는다.
-  if (s.days.includes(dayKor) && getStudentTime(s, dayKor) === sessKey) return "";
+  // (시작일 전 원생은 정규 명단에 없으므로 보강으로 넣어 준다.)
+  if (!isBeforeStartDate(s, currentDate) && s.days.includes(dayKor) && getStudentTime(s, dayKor) === sessKey) return "";
   if (getAllMakeupSessions(currentDate, s.id).length) return ""; // 이미 다른 곳에서 보강이 잡혀 있으면 그대로 둔다.
   setMakeupSessions(currentDate, s.id, [sessKey]);
   setSessStatus(currentDate, s.id, sessKey, "P");
@@ -3363,7 +3423,7 @@ function unlinkAttMakeup(sid) {
     removeMakeupSession(currentDate, sid, flagged);
     const s = STUDENTS.find(x => x.id === sid);
     const dayKor = getDayKor(currentDate);
-    const isRegular = s && s.days.includes(dayKor) && getStudentTime(s, dayKor) === flagged;
+    const isRegular = s && !isBeforeStartDate(s, currentDate) && s.days.includes(dayKor) && getStudentTime(s, dayKor) === flagged;
     if (!isRegular && getSessStatus(currentDate, sid, flagged) === "P") {
       setSessStatus(currentDate, sid, flagged, "");
     }
@@ -3668,7 +3728,9 @@ function renderShMkList() {
   const listEl = document.getElementById("shMkList");
   const q = document.getElementById("shMkSearch").value.trim().toLowerCase();
   const dayKor = getDayKor(currentDate);
-  const routeNames = getShRouteNames(shMkStopIdx, shMkType);
+  // 시작일 전 신규 원생은 기본 노선 명단에서 숨겨 두므로, 보강 검색 목록에는 다시 나온다.
+  const routeNames = getShRouteNames(shMkStopIdx, shMkType)
+    .filter(nm => !isShNameBeforeStart(nm, currentDate));
   const onRoute = new Set(routeNames);
   const onRouteBase = new Set(routeNames.map(shBaseName));
   const removedIds = shRemovedIds(dayKor, shSess, shMkStopIdx);
@@ -3700,10 +3762,12 @@ function renderShMkList() {
   }
   candidates.forEach(({ s, disp }) => {
     const btn = document.createElement("button");
-    btn.className = "modal-item";
+    const future = isBeforeStartDate(s, currentDate);
+    btn.className = "modal-item" + (future ? " future-start" : "");
     btn.onclick = () => addShMakeup(s.id, disp);
     const restoreTag = removedIds.has(s.id) ? " · 기본 노선 복구" : "";
-    btn.innerHTML = `<span><b>${disp}</b> <small>${s.level || "-"}${restoreTag}</small></span><small>${s.days.join("·")} ${s.time}</small>`;
+    const futureTag = future ? ` <span class="future-badge">${startBadgeText(s)}</span>` : "";
+    btn.innerHTML = `<span><b>${disp}</b>${futureTag} <small>${s.level || "-"}${restoreTag}</small></span><small>${s.days.join("·")} ${s.time}</small>`;
     listEl.appendChild(btn);
   });
 }
@@ -4084,6 +4148,7 @@ function buildShuttleStops(sess, stops, dayKor, flx) {
         const itemFlex = isObj ? item.flex : null;
         if (itemFlex && flx && flx !== itemFlex) return;
         if (removedNames.includes(name)) return; // 이 요일·이 정류장 명단에서 뼈 둔 학생
+        if (isShNameBeforeStart(name, currentDate)) return; // 시작일 전 신규 원생은 정규 노선 명단에서 자동 숨김
         count++;
         const stVal = getShStatus(sess, idx, type, name);
         const pending = shRmPending === `${sess}:${idx}:${type}:${name}`;
@@ -4108,6 +4173,9 @@ function buildShuttleStops(sess, stops, dayKor, flx) {
       // 같은 요일 계속 유지(고정)로 넣은 학생
       getShPerms(dayKor, sess, idx).forEach((p, pIdx) => {
         if (p.type !== type) return;
+        // 시작일 전 신규 원생은 고정 명단에서도 숨긴다(보강 칩만 표시).
+        const permStu = p.id ? STUDENTS.find(x => x.id === p.id) : resolveStudentByName(p.name);
+        if (permStu && isBeforeStartDate(permStu, currentDate)) return;
         count++;
         const stVal = getShStatus(sess, idx, type, p.name);
         const permPending = shPermRmPending === `${sess}:${idx}:${p.type}:${p.name}`;
@@ -4137,7 +4205,11 @@ function buildShuttleStops(sess, stops, dayKor, flx) {
         btn.dataset.shId = `mk:${mk.name}`;
         btn.className = "sh-chip makeup" + (stVal === "O" ? " boarded" : stVal === "W" ? " walk" : stVal === "K" ? " foot" : stVal === "A" ? " absent" : "") + (mkPending ? " confirming" : "");
         btn.onclick = () => cycleShStatus(sess, idx, type, `mk:${mk.name}`);
-        const badge = stVal === "O" ? `<span class="sh-badge ok">✓ ${type === "pick" ? "탑승" : "하차"}</span>` : stVal === "W" ? `<span class="sh-badge walk">자차</span>` : stVal === "K" ? `<span class="sh-badge foot">도보</span>` : stVal === "A" ? `<span class="sh-badge abs">결석</span>` : `<span class="sh-badge mk">보강</span>`;
+        const mkStu = mk.sid ? STUDENTS.find(x => x.id === mk.sid) : resolveStudentByName(mk.name);
+        const mkFuture = mkStu ? isBeforeStartDate(mkStu, currentDate) : false;
+        const mkIdleBadge = `<span class="sh-badge mk">보강</span>`
+          + (mkFuture ? `<span class="future-badge">${startBadgeText(mkStu)}</span>` : "");
+        const badge = stVal === "O" ? `<span class="sh-badge ok">✓ ${type === "pick" ? "탑승" : "하차"}</span>` : stVal === "W" ? `<span class="sh-badge walk">자차</span>` : stVal === "K" ? `<span class="sh-badge foot">도보</span>` : stVal === "A" ? `<span class="sh-badge abs">결석</span>` : mkIdleBadge;
         if (mkPending) {
           btn.innerHTML = `<span class="sh-chip-name">${mk.name}</span><span class="sh-chip-right">${badge}</span>`
             + `<span class="sh-confirm sh-confirm-row"><span class="sh-confirm-del" onclick="confirmShMakeupRemove(event, ${sess}, ${idx}, ${mIdx})">삭제</span><span class="sh-confirm-cancel" onclick="cancelShMakeupRemove(event)">취소</span></span>`;
@@ -4744,6 +4816,6 @@ switchTab("shuttle");
 }
 window.boot = boot;
 </script>
-<script src="app-boot.js?v=1.0.18"></script>
+<script src="app-boot.js?v=1.0.19"></script>
 </body>
 </html>

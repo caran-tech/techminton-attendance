@@ -1364,8 +1364,8 @@
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
-<script src="firebase-config.js?v=1.0.12"></script>
-<script src="store.js?v=1.0.12"></script>
+<script src="firebase-config.js?v=1.0.13"></script>
+<script src="store.js?v=1.0.13"></script>
 <script>
 var STUDENTS = [];        /* 로그인 뒤 attendance/roster 에서 채운다 */
 var SHUTTLE_ROUTES = {};  /* 로그인 뒤 attendance/roster/routes 에서 채운다 */
@@ -1788,7 +1788,7 @@ function removeMakeup(e, id, sessKeyArg) {
 function askAttDel(e, sessKey, id, kind) {
   if (e) e.stopPropagation();
   attMovePending = "";
-  if (kind === "mk") { deleteAttStudent(sessKey, id, kind); return; }
+  // 보강(mk)도 정규 학생과 똑같이 한 번 더 확인(삭제/취소)을 거친다.
   attDelPending = `${sessKey}|${id}`;
   renderToday();
 }
@@ -1797,10 +1797,10 @@ function cancelAttDel(e) {
   attDelPending = "";
   renderToday();
 }
-function confirmAttDel(e, sessKey, id) {
+function confirmAttDel(e, sessKey, id, kind) {
   if (e) e.stopPropagation();
   attDelPending = "";
-  deleteAttStudent(sessKey, id, "auto");
+  deleteAttStudent(sessKey, id, kind === "mk" ? "mk" : "auto");
 }
 function deleteAttStudent(sessKey, id, kind) {
   const dayKor = getDayKor(currentDate);
@@ -2177,7 +2177,7 @@ function renderToday() {
         const isConfirm = attDelPending === cardKey;
         const isMove = attMovePending === cardKey;
         const ctrl = isConfirm
-          ? `<span class="stu-confirm"><span class="stu-confirm-del" onclick="confirmAttDel(event, '${sess.key}', '${s.id}')">삭제</span><span class="stu-confirm-cancel" onclick="cancelAttDel(event)">취소</span></span>`
+          ? `<span class="stu-confirm"><span class="stu-confirm-del" onclick="confirmAttDel(event, '${sess.key}', '${s.id}', '${kind}')">삭제</span><span class="stu-confirm-cancel" onclick="cancelAttDel(event)">취소</span></span>`
           : `<span class="stu-ctl"><span class="stu-move" title="부 이동" onclick="askAttMove(event, '${sess.key}', '${s.id}')">이동</span><span class="stu-del" title="명단에서 빼기" onclick="askAttDel(event, '${sess.key}', '${s.id}', '${kind}')">✕</span></span>`;
         const moveRow = isMove
           ? `<div class="stu-move-row">${SESSIONS.map(x => x.key === sess.key ? ""
@@ -2785,6 +2785,8 @@ function syncPickAbsentToDrop(sess, pickName, pickNext) {
 }
 function cycleShStatus(sess, stopIdx, type, name) {
   shRmPending = "";
+  shMkRmPending = "";
+  shPermRmPending = "";
   const dateStr = currentDate;
   const cur = getShStatus(sess, stopIdx, type, name);
   const next = cur === "" ? "O" : cur === "O" ? "A" : cur === "A" ? "W" : cur === "W" ? "K" : "";
@@ -2997,6 +2999,44 @@ function shRemovedIds(dayKor, sess, stopIdx) {
   return ids;
 }
 let shRmPending = "";
+let shMkRmPending = "";
+let shPermRmPending = "";
+// 차량 보강 칩 ✕ → 인라인 확인(삭제/취소)을 거쳐 removeShMakeup 실행
+function askShMakeupRemove(e, sess, stopIdx, idx) {
+  if (e) e.stopPropagation();
+  const mk = getShMakeups(sess, stopIdx)[idx];
+  if (!mk) return;
+  shMkRmPending = `${sess}:${stopIdx}:${mk.type}:${mk.name}`;
+  renderShuttle();
+}
+function cancelShMakeupRemove(e) {
+  if (e) e.stopPropagation();
+  shMkRmPending = "";
+  renderShuttle();
+}
+function confirmShMakeupRemove(e, sess, stopIdx, idx) {
+  if (e) e.stopPropagation();
+  shMkRmPending = "";
+  removeShMakeup(null, sess, stopIdx, idx);
+}
+// 차량 고정 칩 ✕ → 인라인 확인(삭제/취소)을 거쳐 removeShPerm 실행
+function askShPermRemove(e, sess, stopIdx, idx) {
+  if (e) e.stopPropagation();
+  const p = getShPerms(getDayKor(currentDate), sess, stopIdx)[idx];
+  if (!p) return;
+  shPermRmPending = `${sess}:${stopIdx}:${p.type}:${p.name}`;
+  renderShuttle();
+}
+function cancelShPermRemove(e) {
+  if (e) e.stopPropagation();
+  shPermRmPending = "";
+  renderShuttle();
+}
+function confirmShPermRemove(e, sess, stopIdx, idx) {
+  if (e) e.stopPropagation();
+  shPermRmPending = "";
+  removeShPerm(null, sess, stopIdx, idx);
+}
 function askShRouteRemove(e, sess, idx, type, name) {
   if (e) e.stopPropagation();
   shRmPending = `${sess}:${idx}:${type}:${name}`;
@@ -3602,26 +3642,38 @@ function buildShuttleStops(sess, stops, dayKor, flx) {
         if (p.type !== type) return;
         count++;
         const stVal = getShStatus(sess, idx, type, p.name);
+        const permPending = shPermRmPending === `${sess}:${idx}:${p.type}:${p.name}`;
         const btn = document.createElement("div");
-        btn.className = "sh-chip perm" + (stVal === "O" ? " boarded" : stVal === "W" ? " walk" : stVal === "K" ? " foot" : stVal === "A" ? " absent" : "");
+        btn.className = "sh-chip perm" + (stVal === "O" ? " boarded" : stVal === "W" ? " walk" : stVal === "K" ? " foot" : stVal === "A" ? " absent" : "") + (permPending ? " confirming" : "");
         btn.onclick = () => cycleShStatus(sess, idx, type, p.name);
         const badge = stVal === "O" ? `<span class="sh-badge ok">✓ ${type === "pick" ? "탑승" : "하차"}</span>`
           : stVal === "W" ? `<span class="sh-badge walk">자차</span>`
           : stVal === "K" ? `<span class="sh-badge foot">도보</span>`
           : stVal === "A" ? `<span class="sh-badge abs">결석</span>`
           : (p.addedDate === currentDate ? `<span class="sh-badge perm">고정</span>` : "");
-        btn.innerHTML = `<span>${p.name}</span><span class="sh-chip-right">${badge}<span class="makeup-del" title="고정 취소" onclick="removeShPerm(event, ${sess}, ${idx}, ${pIdx})">✕</span></span>`;
+        if (permPending) {
+          btn.innerHTML = `<span class="sh-chip-name">${p.name}</span><span class="sh-chip-right">${badge}</span>`
+            + `<span class="sh-confirm sh-confirm-row"><span class="sh-confirm-del" onclick="confirmShPermRemove(event, ${sess}, ${idx}, ${pIdx})">삭제</span><span class="sh-confirm-cancel" onclick="cancelShPermRemove(event)">취소</span></span>`;
+        } else {
+          btn.innerHTML = `<span>${p.name}</span><span class="sh-chip-right">${badge}<span class="makeup-del" title="고정 취소" onclick="askShPermRemove(event, ${sess}, ${idx}, ${pIdx})">✕</span></span>`;
+        }
         list.appendChild(btn);
       });
       makeups.forEach((mk, mIdx) => {
         if (mk.type !== type) return;
         count++;
         const stVal = getShStatus(sess, idx, type, `mk:${mk.name}`);
+        const mkPending = shMkRmPending === `${sess}:${idx}:${mk.type}:${mk.name}`;
         const btn = document.createElement("div");
-        btn.className = "sh-chip makeup" + (stVal === "O" ? " boarded" : stVal === "W" ? " walk" : stVal === "K" ? " foot" : stVal === "A" ? " absent" : "");
+        btn.className = "sh-chip makeup" + (stVal === "O" ? " boarded" : stVal === "W" ? " walk" : stVal === "K" ? " foot" : stVal === "A" ? " absent" : "") + (mkPending ? " confirming" : "");
         btn.onclick = () => cycleShStatus(sess, idx, type, `mk:${mk.name}`);
         const badge = stVal === "O" ? `<span class="sh-badge ok">✓ ${type === "pick" ? "탑승" : "하차"}</span>` : stVal === "W" ? `<span class="sh-badge walk">자차</span>` : stVal === "K" ? `<span class="sh-badge foot">도보</span>` : stVal === "A" ? `<span class="sh-badge abs">결석</span>` : `<span class="sh-badge mk">보강</span>`;
-        btn.innerHTML = `<span>${mk.name}</span><span class="sh-chip-right">${badge}<span class="makeup-del" onclick="removeShMakeup(event, ${sess}, ${idx}, ${mIdx})">✕</span></span>`;
+        if (mkPending) {
+          btn.innerHTML = `<span class="sh-chip-name">${mk.name}</span><span class="sh-chip-right">${badge}</span>`
+            + `<span class="sh-confirm sh-confirm-row"><span class="sh-confirm-del" onclick="confirmShMakeupRemove(event, ${sess}, ${idx}, ${mIdx})">삭제</span><span class="sh-confirm-cancel" onclick="cancelShMakeupRemove(event)">취소</span></span>`;
+        } else {
+          btn.innerHTML = `<span>${mk.name}</span><span class="sh-chip-right">${badge}<span class="makeup-del" onclick="askShMakeupRemove(event, ${sess}, ${idx}, ${mIdx})">✕</span></span>`;
+        }
         list.appendChild(btn);
       });
       if (count === 0) {
@@ -3718,6 +3770,6 @@ switchTab("shuttle");
 }
 window.boot = boot;
 </script>
-<script src="app-boot.js?v=1.0.12"></script>
+<script src="app-boot.js?v=1.0.13"></script>
 </body>
 </html>

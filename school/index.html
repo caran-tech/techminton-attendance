@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b5b42">
 <title>방과후 출석부</title>
@@ -74,22 +74,23 @@ html[data-theme="dark"]{
   --shadow:0 1px 2px rgba(0,0,0,.4),0 14px 30px -22px rgba(0,0,0,.9);
 }
 *,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-html,body{margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation;overflow-x:hidden;overscroll-behavior-x:none}
+html,body{margin:0;padding:0;overflow-x:hidden;overscroll-behavior-x:none;max-width:100%}
 body{
   background:var(--bg);color:var(--ink);
   font-family:Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;
   padding-bottom:calc(28px + var(--safe-b));
   overscroll-behavior-y:none;
+  touch-action:manipulation;
 }
 body.sheet-open{overflow:hidden}
 body::before{
   content:"";position:fixed;inset:0 0 auto 0;height:340px;pointer-events:none;z-index:0;
   background:radial-gradient(120% 90% at 50% -30%,rgba(15,157,110,.16),rgba(15,157,110,0) 70%);
 }
-button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:inherit}
-input,select,textarea{font:inherit;color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:inherit;touch-action:manipulation}
+input,select,textarea{font:inherit;color:inherit;touch-action:manipulation}
 h1,h2,h3,p,ul,li{margin:0;padding:0}
 ul{list-style:none}
 svg{display:block}
@@ -150,8 +151,8 @@ html[data-theme="dark"] .ctab.on{color:var(--brand)}
 .ctab.on .ct-t{color:var(--brand);opacity:.8}
 
 /* ---------- view tabs ---------- */
-.viewtabs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:4px;box-shadow:var(--shadow)}
-.viewtabs button{height:40px;border-radius:9px;font-size:11.5px;font-weight:700;color:var(--ink-2);white-space:nowrap;padding:0 1px;letter-spacing:-.02em}
+.viewtabs{display:flex;justify-content:center;align-items:stretch;gap:3px;margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:4px;box-shadow:var(--shadow);min-width:0;max-width:100%}
+.viewtabs button{flex:1 1 0;min-width:0;height:40px;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:9px;font-size:11.5px;font-weight:700;color:var(--ink-2);white-space:nowrap;padding:0 1px;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis}
 .viewtabs button.on{background:var(--brand);color:#fff;box-shadow:0 4px 10px -6px rgba(15,157,110,.9)}
 html[data-theme="dark"] .viewtabs button.on,html:not([data-theme]) .viewtabs button.on{color:#04170f}
 
@@ -181,14 +182,14 @@ html[data-theme="dark"] .pill.o b{color:var(--brand)}
 .ghead span{font-size:11.5px;font-weight:800;color:var(--ink-2);letter-spacing:.02em}
 .ghead i{flex:1;height:1px;background:var(--line)}
 .ghead em{font-style:normal;font-size:11px;color:var(--ink-3);font-weight:600}
-.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;column-gap:8px;row-gap:3px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line);min-height:58px;background:var(--card);transition:background .15s ease}
+.row{display:grid;grid-template-columns:38px minmax(0,1fr) auto auto;column-gap:6px;row-gap:3px;align-items:center;padding:8px 10px 8px 11px;border-bottom:1px solid var(--line);min-height:62px;background:var(--card);transition:background .15s ease;min-width:0;max-width:100%}
 .row:last-child{border-bottom:0}
 .row.is-x{background:linear-gradient(90deg,var(--rose-soft),var(--card) 62%)}
 .row.is-o{background:linear-gradient(90deg,rgba(15,157,110,.07),var(--card) 55%)}
 .who{display:contents;min-width:0}
-.gcn{width:auto;align-self:center;white-space:nowrap;font-size:10.5px;font-weight:600;color:var(--ink-3);letter-spacing:-.03em}
-.nmwrap{min-width:0;display:flex;flex-direction:column;gap:3px;align-items:flex-start;align-self:center}
-.nm{font-size:15px;font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.gcn{width:auto;min-width:0;align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;font-weight:600;color:var(--ink-3);letter-spacing:-.03em}
+.nmwrap{min-width:0;overflow:hidden;display:flex;flex-direction:column;gap:3px;align-items:flex-start;align-self:center}
+.nm{font-size:23px;font-weight:700;line-height:1.25;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;min-width:0}
 .badge{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0;padding:3px 8px 3px 7px;border-radius:7px;background:var(--rose-soft);border:1px solid rgba(207,81,72,.28);color:var(--rose);font-size:11.5px;font-weight:700;line-height:1.35;grid-column:2/-1;justify-self:start;align-self:start;white-space:nowrap;overflow:hidden}
 .badge span{font-weight:800;flex:none}
 .badge b{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -232,13 +233,13 @@ html[data-theme="dark"] .cal-d.on{color:#04170f}
 .ptsbar:active{background:var(--bg-2)}
 .ptsbar .s{font-size:14px;line-height:1}
 .ptsbar em{font-style:normal;font-size:11px;font-weight:600;color:var(--ink-3)}
-.padnavrow{display:flex;align-items:center;gap:8px;margin-top:10px}
-.padnav{flex:none;height:42px;padding:0 12px;border-radius:11px;background:var(--card-2);border:1px solid var(--line);color:var(--ink-2);font-size:12.5px;font-weight:800;white-space:nowrap}
+.padnavrow{display:flex;align-items:center;gap:6px;margin-top:10px;min-width:0}
+.padnav{flex:none;height:44px;padding:0 10px;border-radius:11px;background:var(--card-2);border:1px solid var(--line);color:var(--ink-2);font-size:12.5px;font-weight:800;white-space:nowrap}
 .padnav:active:not(:disabled){background:var(--bg-2)}
 .padnav:disabled{opacity:.34}
-.padwho{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
-.padwho .pn{font-size:17px;font-weight:800;line-height:1.25;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.padwho .pg{font-family:"JetBrains Mono",monospace;font-size:11px;font-weight:600;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.padwho{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:2px 0}
+.padwho .pn{font-size:34px;font-weight:800;line-height:1.15;letter-spacing:-.02em;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.padwho .pg{font-family:"JetBrains Mono",monospace;font-size:11px;font-weight:600;line-height:1.35;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .padwho .pok{font-family:Pretendard,sans-serif;color:var(--brand-2);font-weight:800}
 html[data-theme="dark"] .padwho .pok{color:var(--brand)}
 .padval{position:relative;margin-top:10px;min-height:86px;border-radius:14px;background:var(--gold-soft);border:1px solid var(--gold-line);padding:12px 16px 10px;display:flex;align-items:flex-end;justify-content:flex-end;gap:6px}

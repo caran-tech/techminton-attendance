@@ -7,16 +7,16 @@
  *  · Firebase(다른 도메인) 요청·로그인 리다이렉트는 절대 건드리지 않는다(same-origin GET 만 처리).
  *  · 범위는 이 폴더(/techminton-attendance/) 안으로 한정된다 — 리그 앱(/)의 sw.js 와 겹치지 않는다.
  */
-const VERSION = "tm-att-v11";  // 2026-12-18 정류장 표시 이름 통일 + 보강 자동 매칭 (v1.0.10)
+const VERSION = "tm-att-v12";  // 2026-12-18 날짜 라벨 달력 선택 추가 (v1.0.11)
 const SHELL = [
   "./",
   "./index.html",
   "./firebase-config.js",
-  "./firebase-config.js?v=1.0.10",
+  "./firebase-config.js?v=1.0.11",
   "./store.js",
-  "./store.js?v=1.0.10",
+  "./store.js?v=1.0.11",
   "./app-boot.js",
-  "./app-boot.js?v=1.0.10",
+  "./app-boot.js?v=1.0.11",
   "./manifest.webmanifest",
   "./favicon.svg?v=107",
   "./favicon-32.png?v=107",

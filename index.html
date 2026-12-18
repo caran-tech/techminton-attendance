@@ -203,6 +203,37 @@
     min-width: 142px;
     text-align: center;
   }
+  /* 날짜 라벨을 탭하면 달력이 열린다: 라벨 전체에 투명한 <input type="date"> 를 겹쳐 둔다.
+     (iOS Safari·안드로이드 모두 한 번 터치로 네이티브 날짜 선택기가 뜬다) */
+  .date-pick {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 38px;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--card);
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .date-pick::after { content: "▾"; font-size: 11px; color: var(--muted); line-height: 1; }
+  .date-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    background: transparent;
+    cursor: pointer;
+    font-size: 16px; /* iOS 포커스 확대 방지 */
+  }
   .controls {
     display: flex;
     flex-wrap: wrap;
@@ -1177,7 +1208,10 @@
     <div class="toolbar">
       <div class="date-nav">
         <button class="icon-btn" onclick="shiftDate(-1)">◀</button>
-        <div class="date-label" id="dateLabel"></div>
+        <div class="date-label date-pick" onclick="openDatePicker(event, 'datePicker')">
+          <span id="dateLabel"></span>
+          <input type="date" id="datePicker" class="date-input" aria-label="날짜 선택" onchange="pickDateFromInput(this)">
+        </div>
         <button class="icon-btn" onclick="shiftDate(1)">▶</button>
         <button class="icon-btn" onclick="goToday()">오늘</button>
       </div>
@@ -1249,7 +1283,10 @@
     <div class="toolbar">
       <div class="date-nav">
         <button class="icon-btn" onclick="shiftDate(-1)">◀</button>
-        <div class="date-label" id="shDateLabel"></div>
+        <div class="date-label date-pick" onclick="openDatePicker(event, 'shDatePicker')">
+          <span id="shDateLabel"></span>
+          <input type="date" id="shDatePicker" class="date-input" aria-label="날짜 선택" onchange="pickDateFromInput(this)">
+        </div>
         <button class="icon-btn" onclick="shiftDate(1)">▶</button>
         <button class="icon-btn" onclick="goToday()">오늘</button>
       </div>
@@ -1327,8 +1364,8 @@
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
-<script src="firebase-config.js?v=1.0.10"></script>
-<script src="store.js?v=1.0.10"></script>
+<script src="firebase-config.js?v=1.0.11"></script>
+<script src="store.js?v=1.0.11"></script>
 <script>
 var STUDENTS = [];        /* 로그인 뒤 attendance/roster 에서 채운다 */
 var SHUTTLE_ROUTES = {};  /* 로그인 뒤 attendance/roster/routes 에서 채운다 */
@@ -1935,6 +1972,42 @@ function cycleStatus(id, sessKey) {
   saveUiScroll();
 }
 
+// 날짜 라벨(달력) — 탭하면 달력이 열리고, 고른 날짜로 바로 이동한다.
+function openDatePicker(e, inputId) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  // 달력 입력을 직접 누른 경우(iOS·안드로이드 기본 동작)는 그대로 연다.
+  if (e && e.target === inp) return;
+  // 라벨의 다른 곳을 누른 경우: showPicker() 폴백 → 그래도 안 되면 입력을 클릭한다.
+  try {
+    if (typeof inp.showPicker === "function") { inp.showPicker(); return; }
+  } catch (err) {}
+  inp.focus();
+  inp.click();
+}
+function syncDatePickers() {
+  ["datePicker", "shDatePicker"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && el.value !== currentDate) el.value = currentDate;
+  });
+}
+function pickDateFromInput(inp) {
+  const v = inp && inp.value;
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) { syncDatePickers(); return; }
+  setCurrentDate(v);
+}
+function setCurrentDate(dateStr) {
+  attDelPending = "";
+  attMovePending = "";
+  flushAllPendingLogs();
+  currentDate = dateStr;
+  syncDatePickers();
+  if (activeTab === "shuttle") renderShuttle();
+  else renderToday();
+  // 다른 날짜로 옮기면 항상 1부(맨 위)부터 보여 준다.
+  setScrollTop(0);
+}
+
 function shiftDate(delta) {
   attDelPending = "";
   attMovePending = "";
@@ -1942,6 +2015,7 @@ function shiftDate(delta) {
   const [y, m, d] = currentDate.split("-").map(Number);
   const dt = new Date(y, m - 1, d + delta);
   currentDate = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;
+  syncDatePickers();
   if (activeTab === "shuttle") renderShuttle();
   else renderToday();
   // 다른 날짜로 옮기면 항상 1부(맨 위)부터 보여 준다.
@@ -1953,6 +2027,7 @@ function goToday() {
   attMovePending = "";
   flushAllPendingLogs();
   currentDate = getTodayStr();
+  syncDatePickers();
   if (activeTab === "shuttle") renderShuttle();
   else renderToday();
   setScrollTop(0);
@@ -2000,6 +2075,7 @@ function renderToday() {
   }
   const dayKor = getDayKor(currentDate);
   document.getElementById("dateLabel").textContent = `${currentDate} (${dayKor})`;
+  syncDatePickers();
 
   const perSess = SESSIONS.map(sess => {
     const delIds = new Set(getAttPermDel(dayKor, sess.key));
@@ -3554,6 +3630,7 @@ function renderShuttle() {
   }
   const dayKor = getDayKor(currentDate);
   document.getElementById("shDateLabel").textContent = `${currentDate} (${dayKor})`;
+  syncDatePickers();
   const hasFlexDay = (dayKor === "월" || dayKor === "금");
   const flexBar = document.getElementById("shFlexBar");
   flexBar.style.display = hasFlexDay ? "flex" : "none";
@@ -3626,6 +3703,6 @@ switchTab("shuttle");
 }
 window.boot = boot;
 </script>
-<script src="app-boot.js?v=1.0.10"></script>
+<script src="app-boot.js?v=1.0.11"></script>
 </body>
 </html>

@@ -759,6 +759,10 @@
     padding-bottom: 8px;
     margin-bottom: 10px;
     border-bottom: 1px solid var(--border);
+    /* 길게 눌러 정류장 순서 바꾸기 중 iOS 텍스트 선택·콜아웃 방지 */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
   }
   .sh-stop-left { display: flex; align-items: baseline; gap: 8px; }
   .sh-stop-time {
@@ -766,7 +770,10 @@
     font-weight: 800;
     color: var(--accent);
     font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
+  .sh-stop-time:active { text-decoration: underline; }
   .sh-stop-name { font-size: 15px; font-weight: 800; }
   .sh-cols {
     display: grid;
@@ -1015,11 +1022,37 @@
     box-sizing: border-box;
     pointer-events: none;
   }
+  /* 정류장 카드 길게 눌러 위아래로 순서 바꾸기(v1.0.17): 끌고 있는 카드는 fixed 로 떠오르고
+     들어갈 자리에는 카드와 같은 높이의 빈칸(.sh-stop-placeholder)이 열린다.
+     touch-action: none 은 끌고 있는 동안(.sh-stop-drag-active)에만 건다. */
+  .sh-stops.sh-stop-drag-active { touch-action: none; }
+  .sh-stop-card.sh-stop-dragging {
+    position: fixed;
+    z-index: 60;
+    margin: 0;
+    pointer-events: none;
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.28);
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    transition: none;
+    will-change: transform;
+    transform-origin: center center;
+  }
+  .sh-placeholder.sh-stop-placeholder {
+    width: 100%;
+    border: 2px dashed var(--accent);
+    border-radius: 14px;
+    background: var(--accent-bg);
+    opacity: 0.75;
+    box-sizing: border-box;
+    pointer-events: none;
+  }
   /* 순서를 바꿔 내려놓은 칩: 자리에 쏙 안착(0~20%) → 한 박자 뒤 진짜 빛처럼 하얗게 반짝!(25~75%)
      → 원래 칩 색으로 깔끔히 복귀(75~100%). 총 700ms.
      바탕색은 .boarded/.walk 등이 !important 로 고정하고 있어서, 칩 안쪽에 겹치는 ::after
      빛 레이어로 그린다(어떤 칩 색에서도 똑같이 보이게). */
-  .sh-chip.sh-just-dropped {
+  .sh-chip.sh-just-dropped,
+  .sh-stop-card.sh-just-dropped {
     position: relative;
     overflow: hidden;
     z-index: 3;
@@ -1027,7 +1060,8 @@
   }
   /* 대각선 하얀 빛줄기가 왼쪽에서 오른쪽으로 촥 스쳐 지나가는 광택 스윕
      + 가장자리에서 번지는 흰/금빛 글로우(가운데 이름은 읽을 수 있게 옅게) */
-  .sh-chip.sh-just-dropped::after {
+  .sh-chip.sh-just-dropped::after,
+  .sh-stop-card.sh-just-dropped::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -1048,7 +1082,64 @@
   }
   /* 빛이 지나가는 동안만 이름에 옅은 그림자를 줘서, 다크 모드처럼 흰 글자여도
      하얗게 번지는 순간에 이름이 사라지지 않게 한다. */
-  .sh-chip.sh-just-dropped .sh-chip-name { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
+  .sh-chip.sh-just-dropped .sh-chip-name,
+  .sh-stop-card.sh-just-dropped .sh-stop-name,
+  .sh-stop-card.sh-just-dropped .sh-stop-time { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
+  /* 정류장 순서·시간 변경 적용 범위 선택 모달 */
+  .sh-route-info {
+    padding: 12px 16px 0;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .sh-route-time-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px 0;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .sh-route-time-row label { font-size: 13px; font-weight: 800; color: var(--muted); flex: 0 0 auto; }
+  .sh-route-time-row .modal-search {
+    flex: 1 1 0;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .sh-route-note {
+    padding: 8px 16px 0;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--muted);
+    min-height: 16px;
+  }
+  .sh-route-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px 14px;
+  }
+  .sh-route-btn {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    border-radius: 11px;
+    padding: 12px 10px;
+    font-size: 15px;
+    font-weight: 800;
+    font-family: inherit;
+    cursor: pointer;
+    line-height: 1.25;
+  }
+  .sh-route-btn small { font-size: 11px; font-weight: 700; color: var(--muted); }
+  .sh-route-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .sh-route-btn.primary small { color: rgba(255, 255, 255, 0.86); }
+  .sh-route-btn.ghost { color: var(--muted); }
   @keyframes shJustDropped {
     /* 0~20%: 자리에 쏙 안착하는 짧은 바운스 */
     0% {
@@ -1409,7 +1500,7 @@
         <button class="sh-flex-btn" id="shFlx2" onclick="setShFlex('2')">2부 확정</button>
       </div>
     </div>
-    <div class="hint"><b>1번: 탑승·하차(초록)</b> → <b>2번: 결석(빨강)</b> → <b>3번: 자차(노랑)</b> → <b>4번: 도보(청록)</b> → 5번: 해제<br>지난 날짜 기록도 지워지지 않고 그대로 남습니다(◀로 확인).<br>명단 오른쪽 <b>✕</b>를 누르면 같은 요일 명단에서 계속 빠집니다.<br>이름 칩을 <b>길게 눌러 위아래로 끌면</b> 순서가 바뀌고 매주 그 순서로 보입니다.</div>
+    <div class="hint"><b>1번: 탑승·하차(초록)</b> → <b>2번: 결석(빨강)</b> → <b>3번: 자차(노랑)</b> → <b>4번: 도보(청록)</b> → 5번: 해제<br>지난 날짜 기록도 지워지지 않고 그대로 남습니다(◀로 확인).<br>명단 오른쪽 <b>✕</b>를 누르면 같은 요일 명단에서 계속 빠집니다.<br>이름 칩을 <b>길게 눌러 위아래로 끌면</b> 순서가 바뀌고 매주 그 순서로 보입니다.<br>정류장 카드의 <b>이름 부분을 길게 눌러 위아래로 끌면</b> 정류장 순서가 바뀌고(시간은 자리 순서대로), <b>시간을 누르면</b> 시간을 고칩니다.</div>
     <div id="shStopsContainer"></div>
   </section>
 
@@ -1454,6 +1545,26 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="shRouteModal" onclick="if(event.target===this)shRouteCancel()">
+  <div class="modal">
+    <div class="modal-head">
+      <span id="shRouteModalTitle">이 변경을 어디에 적용할까요?</span>
+      <button class="icon-btn" onclick="shRouteCancel()">✕</button>
+    </div>
+    <div class="sh-route-info" id="shRouteInfo"></div>
+    <div class="sh-route-time-row" id="shRouteTimeRow" style="display:none;">
+      <label for="shRouteTimeInput">시간</label>
+      <input class="modal-search" id="shRouteTimeInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 6:31" onkeydown="if(event.key==='Enter')shRouteApply('day')">
+    </div>
+    <div class="sh-route-note" id="shRouteNote"></div>
+    <div class="sh-route-btns">
+      <button class="sh-route-btn primary" id="shRouteApplyDay" onclick="shRouteApply('day')">오늘만 <small id="shRouteDayLabel"></small></button>
+      <button class="sh-route-btn" id="shRouteApplyPerm" onclick="shRouteApply('perm')">매주 고정 <small id="shRoutePermLabel"></small></button>
+      <button class="sh-route-btn ghost" id="shRouteCancelBtn" onclick="shRouteCancel()">취소</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="makeupModal" onclick="if(event.target===this)closeMakeupModal()">
   <div class="modal">
     <div class="modal-head">
@@ -1474,8 +1585,8 @@
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
-<script src="firebase-config.js?v=1.0.16"></script>
-<script src="store.js?v=1.0.16"></script>
+<script src="firebase-config.js?v=1.0.17"></script>
+<script src="store.js?v=1.0.17"></script>
 <script>
 var STUDENTS = [];        /* 로그인 뒤 attendance/roster 에서 채운다 */
 var SHUTTLE_ROUTES = {};  /* 로그인 뒤 attendance/roster/routes 에서 채운다 */
@@ -2125,6 +2236,7 @@ function setCurrentDate(dateStr) {
   attDelPending = "";
   attMovePending = "";
   flushAllPendingLogs();
+  shRouteAbortIfPending();
   currentDate = dateStr;
   syncDatePickers();
   if (activeTab === "shuttle") renderShuttle();
@@ -2137,6 +2249,7 @@ function shiftDate(delta) {
   attDelPending = "";
   attMovePending = "";
   flushAllPendingLogs();
+  shRouteAbortIfPending();
   const [y, m, d] = currentDate.split("-").map(Number);
   const dt = new Date(y, m - 1, d + delta);
   currentDate = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;
@@ -2151,6 +2264,7 @@ function goToday() {
   attDelPending = "";
   attMovePending = "";
   flushAllPendingLogs();
+  shRouteAbortIfPending();
   currentDate = getTodayStr();
   syncDatePickers();
   if (activeTab === "shuttle") renderShuttle();
@@ -2703,8 +2817,13 @@ function shAttToShKey(dateStr, sess, stopIdx, type, name) {
 }
 function shStopName(sess, stopIdx, dateStr) {
   const d = dateStr || currentDate;
-  const stops = ((SHUTTLE_ROUTES[getDayKor(d)] || {})[sess] || []);
-  return stops[stopIdx] ? stops[stopIdx].stop : "";
+  const dayKor = getDayKor(d);
+  // stopIdx 는 저장 키 기준인 원래 정류장 번호(origIdx)다. 그 날짜의 유효 순서에서 그 번호를 찾는다.
+  const stops = getEffectiveStops(d, dayKor, sess);
+  const hit = stops.find(st => st.origIdx === Number(stopIdx));
+  if (hit) return hit.stop;
+  const base = ((SHUTTLE_ROUTES[dayKor] || {})[sess] || []);
+  return base[stopIdx] ? base[stopIdx].stop : "";
 }
 // 그 날짜 차량 명단에서 이 원생이 나오는 모든 칸(1·2·3부, 승차·하차, 기본 노선·고정·보강)
 function findStudentShuttleCells(dateStr, s) {
@@ -2720,7 +2839,8 @@ function findStudentShuttleCells(dateStr, s) {
     cells.push({ sess: Number(sess), idx: Number(idx), type, name });
   };
   Object.keys(dayRoutes).map(Number).forEach(sess => {
-    (dayRoutes[sess] || []).forEach((st, idx) => {
+    getEffectiveStops(dateStr, dayKor, sess).forEach(st => {
+      const idx = st.origIdx;
       const removed = getShRemoved(dayKor, sess, idx);
       ["pick", "drop"].forEach(type => {
         (st[type] || []).forEach(item => {
@@ -2846,7 +2966,8 @@ function findShDropTargets(sess, pickName) {
   const targets = [];
   sessKeys.forEach(sk => {
     const sNum = Number(sk);
-    (dayRoutes[sk] || []).forEach((st, idx) => {
+    getEffectiveStops(currentDate, dayKor, sNum).forEach(st => {
+      const idx = st.origIdx;
       (st.drop || []).forEach(item => {
         const nm = typeof item === "object" ? item.name : item;
         // 유동 학생 항목은 그 부에서 실제로 내리는 경우만 맞춘다
@@ -2939,10 +3060,11 @@ function getShFlex() {
 
 // 그날 노선에서 유동 학생(flex) 이름을 찾는다 — 화면·기록에 이름을 박아 두지 않기 위해.
 function shFlexName() {
-  const dayRoutes = SHUTTLE_ROUTES[getDayKor(currentDate)] || {};
+  const dayKor = getDayKor(currentDate);
+  const dayRoutes = SHUTTLE_ROUTES[dayKor] || {};
   const sessKeys = Object.keys(dayRoutes);
   for (let i = 0; i < sessKeys.length; i++) {
-    const stops = dayRoutes[sessKeys[i]] || [];
+    const stops = getEffectiveStops(currentDate, dayKor, Number(sessKeys[i]));
     for (let j = 0; j < stops.length; j++) {
       const st = stops[j] || {};
       const types = ["pick", "drop"];
@@ -3715,19 +3837,229 @@ function applyShOrder(list, chips, order) {
   ranked.forEach(x => list.appendChild(x.c.el));
 }
 
+// --- 차량 정류장 순서·시간 변경 (v1.0.17) ---
+// 학생 명단·출결·보강·고정·칩 순서는 모두 '원래 노선의 정류장 번호(origIdx)' 기준 키라서
+// 화면에서 정류장 순서를 바꾸거나 시간을 바꿔도 학생 데이터는 그대로 그 정류장에 붙어 있다.
+//   sh:route:day:${날짜}:${부}  = JSON [{origIdx, stop, time, type}]                그 날짜 하루만
+//   sh:route:eff:${요일}:${부}  = JSON [{from:"YYYY-MM-DD", stops:[{origIdx,…}]}]  from 날짜부터 매주
+// 유효 노선 = 그 날짜의 '오늘만' 변경 > (from <= 날짜 인 것 중 가장 최근) '매주 고정' > 기본 노선.
+let shRoutePreview = null;   // 저장 전 미리보기(드래그로 놓은 직후 모달이 떠 있는 동안) { dateStr, sess, stops }
+let shRoutePending = null;   // 모달에서 [오늘만]/[매주 고정]을 고르는 중인 변경 내용
+let shRouteModalTimer = null;
+const SH_ROUTE_MODAL_DELAY_MS = 550;   // 안착·반짝 이펙트를 한 박자 보여 준 뒤 선택 모달을 연다
+
+function shRouteDayKey(dateStr, sess) { return `sh:route:day:${dateStr}:${sess}`; }
+function shRouteEffKey(dayKor, sess) { return `sh:route:eff:${dayKor}:${sess}`; }
+function shToArr(v) {
+  if (v == null) return [];
+  if (Array.isArray(v)) return v;
+  if (typeof v === "string") { try { return shToArr(JSON.parse(v)); } catch { return []; } }
+  if (typeof v === "object") {
+    return Object.keys(v).filter(k => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b)).map(k => v[k]);
+  }
+  return [];
+}
+function shBaseStops(dayKor, sess) {
+  return ((SHUTTLE_ROUTES[dayKor] || {})[sess] || []);
+}
+// override 배열 → 화면에 그릴 유효 정류장 배열. 원본 노선의 승차·하차 명단을 origIdx 로 붙인다.
+function shHydrateRouteStops(baseStops, entries) {
+  const out = [];
+  const seen = new Set();
+  shToArr(entries).forEach(e => {
+    if (!e || typeof e !== "object") return;
+    const oi = Number(e.origIdx);
+    const base = (oi >= 0 && oi < baseStops.length) ? baseStops[oi] : null;
+    if (!base || seen.has(oi)) return;
+    seen.add(oi);
+    out.push({
+      origIdx: oi,
+      stop: (e.stop != null && e.stop !== "") ? String(e.stop) : (base.stop || ""),
+      time: (e.time != null) ? String(e.time) : (base.time || ""),
+      type: e.type || base.type || "stop",
+      pick: base.pick || [],
+      drop: base.drop || []
+    });
+  });
+  // override 에 없는(뒤에 새로 생긴) 기본 정류장은 뒤에 붙인다.
+  baseStops.forEach((b, i) => {
+    if (seen.has(i)) return;
+    out.push({ origIdx: i, stop: b.stop || "", time: b.time || "", type: b.type || "stop", pick: b.pick || [], drop: b.drop || [] });
+  });
+  return out;
+}
+function shBaseEffective(dayKor, sess) {
+  return shBaseStops(dayKor, sess).map((b, i) => ({
+    origIdx: i, stop: b.stop || "", time: b.time || "", type: b.type || "stop", pick: b.pick || [], drop: b.drop || []
+  }));
+}
+function shRouteDayStops(dateStr, sess) {
+  const arr = shToArr(LS.getItem(shRouteDayKey(dateStr, sess)));
+  return arr.length ? arr : null;
+}
+function shRouteEffList(dayKor, sess) {
+  return shToArr(LS.getItem(shRouteEffKey(dayKor, sess)))
+    .filter(e => e && typeof e.from === "string" && e.from)
+    .map(e => ({ from: e.from, stops: shToArr(e.stops) }))
+    .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+}
+function shRouteEffStops(dateStr, dayKor, sess) {
+  const list = shRouteEffList(dayKor, sess);
+  let hit = null;
+  list.forEach(e => { if (e.from <= dateStr && (!hit || e.from > hit.from)) hit = e; });
+  return hit ? hit.stops : null;
+}
+// 그 날짜에 실제로 보일 정류장 순서·시간. 각 항목은 { origIdx, stop, time, type, pick, drop }.
+function getEffectiveStops(dateStr, dayKor, sess) {
+  const d = dateStr || currentDate;
+  const dk = dayKor || getDayKor(d);
+  const sNum = Number(sess);
+  const base = shBaseStops(dk, sNum);
+  if (shRoutePreview && shRoutePreview.dateStr === d && shRoutePreview.sess === sNum) {
+    return shHydrateRouteStops(base, shRoutePreview.stops);
+  }
+  const dayOv = shRouteDayStops(d, sNum);
+  if (dayOv) return shHydrateRouteStops(base, dayOv);
+  const effOv = shRouteEffStops(d, dk, sNum);
+  if (effOv) return shHydrateRouteStops(base, effOv);
+  return shBaseEffective(dk, sNum);
+}
+function shSerializeRouteStops(stops) {
+  return (stops || []).map(s => ({
+    origIdx: Number(s.origIdx),
+    stop: String(s.stop == null ? "" : s.stop),
+    time: String(s.time == null ? "" : s.time),
+    type: s.type || "stop"
+  }));
+}
+function shSaveRouteOverride(scope, dateStr, dayKor, sess, stops) {
+  const sNum = Number(sess);
+  const payload = shSerializeRouteStops(stops);
+  if (scope === "day") {
+    LS.setItem(shRouteDayKey(dateStr, sNum), JSON.stringify(payload));
+    return;
+  }
+  // 매주 고정: 같은 from 만 교체하고, 이전 from 들은 그대로 둬서 과거 날짜(< from)는 건드리지 않는다.
+  const list = shRouteEffList(dayKor, sNum).filter(e => e.from !== dateStr);
+  list.push({ from: dateStr, stops: payload });
+  list.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+  LS.setItem(shRouteEffKey(dayKor, sNum), JSON.stringify(list));
+  // 그 날짜에 '오늘만' 변경이 남아 있으면 지워서, 오늘 화면에도 방금 고른 고정 변경이 보이게 한다.
+  if (LS.getItem(shRouteDayKey(dateStr, sNum)) !== null) LS.removeItem(shRouteDayKey(dateStr, sNum));
+}
+function closeShRouteModal() {
+  const m = document.getElementById("shRouteModal");
+  if (m) m.classList.remove("open");
+}
+function openShRouteModal() {
+  const p = shRoutePending;
+  if (!p) return;
+  const dateStr = p.dateStr;
+  document.getElementById("shRouteModalTitle").textContent = p.kind === "time" ? "정류장 시간 수정" : "이 변경을 어디에 적용할까요?";
+  document.getElementById("shRouteInfo").textContent =
+    `${p.sess}부 · ${p.dayKor}요일 · ${dateStr}` + (p.stopName ? ` · ${p.stopName}` : "");
+  const timeRow = document.getElementById("shRouteTimeRow");
+  const input = document.getElementById("shRouteTimeInput");
+  if (p.kind === "time") {
+    timeRow.style.display = "flex";
+    input.value = p.oldTime || "";
+    document.getElementById("shRouteNote").textContent = "시간을 고친 뒤 어디에 적용할지 골라 주세요. 예: 6:31, 8:05";
+  } else {
+    timeRow.style.display = "none";
+    document.getElementById("shRouteNote").textContent =
+      `정류장 순서가 바뀌고 시간은 자리 순서대로 유지됩니다${p.oldTime && p.newTime ? ` (${p.oldTime} ↔ ${p.newTime})` : ""}.`;
+  }
+  document.getElementById("shRouteDayLabel").textContent = `(${dateStr})`;
+  document.getElementById("shRoutePermLabel").textContent = `(${dateStr}부터)`;
+  document.getElementById("shRouteModal").classList.add("open");
+  if (p.kind === "time") {
+    setTimeout(() => { try { input.focus(); input.select(); } catch (e) {} }, 60);
+  }
+}
+// 시간 표시(.sh-stop-time) 탭 → 시간 수정 모달
+function openShStopTimeEdit(sess, origIdx) {
+  if (shRoutePending) return;
+  const dateStr = currentDate;
+  const dayKor = getDayKor(dateStr);
+  const sNum = Number(sess);
+  if (shRoutePreview && !(shRoutePreview.dateStr === dateStr && shRoutePreview.sess === sNum)) shRoutePreview = null;
+  const stops = shSerializeRouteStops(getEffectiveStops(dateStr, dayKor, sNum));
+  const st = stops.find(x => x.origIdx === Number(origIdx));
+  if (!st) return;
+  shRoutePending = {
+    kind: "time", dateStr, dayKor, sess: sNum, origIdx: Number(origIdx),
+    stops, stopName: st.stop, oldTime: st.time
+  };
+  openShRouteModal();
+}
+function shRouteApply(scope) {
+  const p = shRoutePending;
+  if (!p) return;
+  let stops = p.stops.map(s => Object.assign({}, s));
+  let newTime = p.oldTime;
+  let newPos = null;
+  if (p.kind === "time") {
+    const input = document.getElementById("shRouteTimeInput");
+    const v = String(input ? input.value : "").replace(/[<>]/g, "").trim().slice(0, 12);
+    if (!v) {
+      document.getElementById("shRouteNote").textContent = "시간을 입력해 주세요. 예: 6:31";
+      try { input.focus(); } catch (e) {}
+      return;
+    }
+    newTime = v;
+    stops = stops.map(s => Number(s.origIdx) === p.origIdx ? Object.assign({}, s, { time: v }) : s);
+  }
+  shRoutePending = null;
+  closeShRouteModal();
+  shSaveRouteOverride(scope, p.dateStr, p.dayKor, p.sess, stops);
+  shRoutePreview = null;
+  renderShuttle();
+  shMarkStopJustDropped(p.sess, p.origIdx);
+  saveUiScroll();
+  const scopeTxt = scope === "day" ? `오늘만 (${p.dateStr})` : `매주 고정 (${p.dateStr}부터)`;
+  if (p.kind === "time") {
+    logTimelineNow({
+      cat: "roster", source: "차량", action: scope === "day" ? "시간 변경(오늘만)" : "시간 변경(고정)",
+      title: `${p.stopName} 시간 ${p.oldTime} → ${newTime}`,
+      detail: [`${p.sess}부`, `${p.dayKor}요일`, scopeTxt].join(" · ")
+    });
+  } else {
+    logTimelineNow({
+      cat: "roster", source: "차량", action: scope === "day" ? "순서 변경(오늘만)" : "순서 변경(고정)",
+      title: `${p.sess}부 정류장 순서 변경 · ${p.stopName} ${p.movedFrom + 1}→${p.movedTo + 1}번째`,
+      detail: [`${p.dayKor}요일`, scopeTxt, `시간 ${p.oldTime} ↔ ${p.newTime}`].join(" · ")
+    });
+  }
+}
+function shRouteCancel() {
+  const hadPreview = !!shRoutePreview;
+  shRoutePending = null;
+  if (shRouteModalTimer) { clearTimeout(shRouteModalTimer); shRouteModalTimer = null; }
+  closeShRouteModal();
+  shRoutePreview = null;
+  if (hadPreview) { renderShuttle(); saveUiScroll(); }
+}
+
 // 한 부의 정류장 카드들을 만든다. 카드·칩·보강·고정·제외는 모두 이 부(sess) 기준으로 동작한다.
 function buildShuttleStops(sess, stops, dayKor, flx) {
   const wrap = document.createElement("div");
   wrap.className = "sh-stops";
-  stops.forEach((st, idx) => {
+  wrap.dataset.shSess = String(sess);
+  // stops 는 그 날짜의 유효 순서다. 화면 순서(pos)와 저장 키(origIdx)를 나눠
+  // 모든 출결·보강·고정·순서·제외 키는 원래 정류장 번호 idx(origIdx)로만 다룬다.
+  stops.forEach((st, pos) => {
+    const idx = Number(st.origIdx != null ? st.origIdx : pos);
     const card = document.createElement("div");
     card.className = "sh-stop-card";
+    card.dataset.shSess = String(sess);
+    card.dataset.shOrigIdx = String(idx);
+    card.dataset.shPos = String(pos);
     const head = document.createElement("div");
     head.className = "sh-stop-head";
     head.innerHTML = `
       <div class="sh-stop-left">
-        <span class="sh-stop-time">${st.time}</span>
-        <span class="sh-stop-name">${st.stop}</span>
+        <span class="sh-stop-time" role="button" title="탭해서 시간 수정">${tlEsc(st.time)}</span>
+        <span class="sh-stop-name">${tlEsc(st.stop)}</span>
       </div>
       <button class="add-makeup-btn" onclick="openShMkModal(${sess}, ${idx}, '${st.stop}')">+ 보강</button>
     `;
@@ -3880,7 +4212,7 @@ function renderShuttle() {
     head.className = "sh-sess-head";
     head.innerHTML = `<span class="sh-sess-name">${meta.name}</span><span class="sh-sess-dot">·</span><span class="sh-sess-time">${meta.time}</span>`;
     block.appendChild(head);
-    block.appendChild(buildShuttleStops(sess, dayRoutes[sess], dayKor, flx));
+    block.appendChild(buildShuttleStops(sess, getEffectiveStops(currentDate, dayKor, sess), dayKor, flx));
     container.appendChild(block);
   });
 }
@@ -4116,6 +4448,276 @@ function shStopsTouchCancel() {
   }, true);
 })();
 
+// --- 차량 정류장 카드 길게 눌러(300ms) 위아래로 끌어 순서 바꾸기 (v1.0.17) ---
+// .sh-stop-head(시간 표시 .sh-stop-time·+보강 버튼 제외)를 300ms 길게 누르면 .sh-stop-card 가
+// position:fixed 로 떠올라 손가락을 따라 움직이고, 들어갈 자리에는 카드와 같은 높이의 빈칸
+// (.sh-placeholder.sh-stop-placeholder)이 열린다. 손을 떼면 자리 순서가 바뀌고,
+// 시간은 원래 자리(슬롯)의 시간을 그대로 둔 채 [오늘만]/[매주 고정]/[취소] 모달을 띄운다.
+const SH_STOP_LP_DELAY_MS = 300;
+const SH_STOP_LP_CANCEL_PX = 8;
+let shStopDrag = null;        // 누르는 중이거나 끌고 있는 정류장 카드 하나
+let shStopDropFxTimer = null; // 방금 바뀐 정류장 카드의 안착 이펙트 정리 타이머
+
+function shStopCardFromTouch(e) {
+  const t = e.target;
+  if (!t || !t.closest) return null;
+  if (t.closest(".sh-stop-time")) return null;        // 시간을 탭하면 시간 수정
+  if (t.closest(".add-makeup-btn")) return null;      // + 보강 버튼은 그대로 누르게
+  const head = t.closest(".sh-stop-head");
+  if (!head) return null;
+  const card = head.closest(".sh-stop-card");
+  const wrap = card && card.closest(".sh-stops");
+  if (!card || !wrap) return null;
+  return { card, wrap };
+}
+// FLIP: 빈칸을 옮겨 레이아웃이 바뀐 뒤, 카드들이 새 자리로 미끄러지게 이어 준다.
+function shStopPlaceholderTo(st, to, others) {
+  const before = others.map(c => c.getBoundingClientRect().top);
+  others.forEach(c => {
+    c.__shStopFlipTok = (c.__shStopFlipTok || 0) + 1;
+    c.style.transition = "none";
+    c.style.transform = "";
+  });
+  const ref = others[to] || null;
+  st.wrap.insertBefore(st.placeholder, ref);
+  st.ins = to;
+  const after = others.map(c => c.getBoundingClientRect().top);
+  let moved = false;
+  others.forEach((c, i) => {
+    const dy = before[i] - after[i];
+    if (Math.abs(dy) < 0.5) { c.style.transition = ""; return; }
+    c.style.transform = `translateY(${dy}px)`;
+    moved = true;
+  });
+  if (!moved) return;
+  void st.wrap.offsetHeight;
+  others.forEach((c, i) => {
+    if (Math.abs(before[i] - after[i]) < 0.5) return;
+    c.style.transition = `transform ${SH_FLIP_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
+    c.style.transform = "translateY(0)";
+    const token = c.__shStopFlipTok;
+    setTimeout(() => {
+      if (c.__shStopFlipTok !== token) return;
+      c.style.transition = "";
+      c.style.transform = "";
+    }, SH_FLIP_MS + 20);
+  });
+}
+function shStopDragCleanupVisual(st) {
+  if (!st) return;
+  if (st.card) {
+    st.card.classList.remove("sh-stop-dragging");
+    st.card.style.transform = "";
+    st.card.style.left = "";
+    st.card.style.top = "";
+    st.card.style.width = "";
+    st.card.style.height = "";
+  }
+  if (st.placeholder && st.placeholder.parentNode) st.placeholder.parentNode.removeChild(st.placeholder);
+  st.placeholder = null;
+  if (st.wrap) {
+    st.wrap.classList.remove("sh-stop-drag-active");
+    st.wrap.style.touchAction = "";
+    st.wrap.querySelectorAll(".sh-stop-card").forEach(c => {
+      if (c === st.card) return;
+      if (!c.style.transform && !c.style.transition) return;
+      c.__shStopFlipTok = (c.__shStopFlipTok || 0) + 1;
+      c.style.transition = "";
+      c.style.transform = "";
+    });
+  }
+  document.body.classList.remove("sh-dragging-active");
+}
+function shStopDragAbort() {
+  const st = shStopDrag;
+  if (!st) return;
+  if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+  if (st.active) {
+    shStopDragCleanupVisual(st);
+    shDragSuppressUntil = Date.now() + 400;
+  }
+  shStopDrag = null;
+}
+function shStopDragActivate(st) {
+  st.timer = null;
+  if (shStopDrag !== st) return;
+  if (!st.card.isConnected) { shStopDrag = null; return; }
+  const rect = st.card.getBoundingClientRect();
+  st.active = true;
+  st.baseTop = rect.top;
+  st.baseH = rect.height;
+  st.baseW = rect.width;
+  st.ins = st.from;
+  // 원래 자리에 카드와 같은 높이의 빈칸을 두고, 카드는 fixed 로 띄워 흐름에서 뺀다.
+  const ph = document.createElement("div");
+  ph.className = "sh-placeholder sh-stop-placeholder";
+  ph.setAttribute("aria-hidden", "true");
+  ph.style.height = rect.height + "px";
+  st.wrap.insertBefore(ph, st.card);
+  st.placeholder = ph;
+  st.card.classList.add("sh-stop-dragging");
+  st.card.style.left = rect.left + "px";
+  st.card.style.top = rect.top + "px";
+  st.card.style.width = rect.width + "px";
+  st.card.style.height = rect.height + "px";
+  st.card.style.transform = "translate3d(0px, 0px, 0) scale(1.02)";
+  st.wrap.classList.add("sh-stop-drag-active");
+  st.wrap.style.touchAction = "none";
+  document.body.classList.add("sh-dragging-active");
+  try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+}
+function shStopDragMove(x, y) {
+  const st = shStopDrag;
+  if (!st || !st.active) return;
+  const dx = x - st.startX, dy = y - st.startY;
+  st.card.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.02)`;
+  // 끌고 있는 카드의 가운데가 다른 카드의 가운데를 넘으면 그 위치로 빈칸을 옮긴다.
+  const centerY = st.baseTop + dy + st.baseH / 2;
+  const others = Array.from(st.wrap.querySelectorAll(".sh-stop-card")).filter(c => c !== st.card);
+  let ins = 0;
+  for (const c of others) {
+    const r = c.getBoundingClientRect();
+    if (centerY > r.top + r.height / 2) ins++;
+    else break;
+  }
+  if (ins !== st.ins) shStopPlaceholderTo(st, ins, others);
+}
+// renderShuttle() 로 다시 그린 직후, 방금 바뀐 정류장 카드에 잠깐 흰/금빛 안착 이펙트를 붙인다.
+function shMarkStopJustDropped(sess, origIdx) {
+  const card = document.querySelector(`.sh-stop-card[data-sh-sess="${sess}"][data-sh-orig-idx="${origIdx}"]`);
+  if (!card) return;
+  document.querySelectorAll(".sh-stop-card." + SH_DROP_FX_CLASS).forEach(c => c.classList.remove(SH_DROP_FX_CLASS));
+  card.classList.remove(SH_DROP_FX_CLASS);
+  void card.offsetWidth;
+  card.classList.add(SH_DROP_FX_CLASS);
+  const done = (e) => {
+    if (e && e.animationName && e.animationName !== "shJustDropped") return;
+    card.classList.remove(SH_DROP_FX_CLASS);
+    card.removeEventListener("animationend", done);
+  };
+  card.addEventListener("animationend", done);
+  clearTimeout(shStopDropFxTimer);
+  shStopDropFxTimer = setTimeout(() => { card.classList.remove(SH_DROP_FX_CLASS); }, SH_DROP_FX_CLEAN_MS);
+}
+function shStopTouchStart(e) {
+  if (shStopDrag) shStopDragAbort();
+  if (shRoutePending) return;
+  if (e.touches.length !== 1) return;
+  const hit = shStopCardFromTouch(e);
+  if (!hit) return;
+  const t = e.touches[0];
+  const cards = Array.from(hit.wrap.querySelectorAll(".sh-stop-card"));
+  const st = {
+    card: hit.card, wrap: hit.wrap,
+    sess: Number(hit.card.dataset.shSess),
+    origIdx: Number(hit.card.dataset.shOrigIdx),
+    from: Math.max(0, cards.indexOf(hit.card)),
+    ins: 0,
+    startX: t.clientX, startY: t.clientY,
+    active: false, timer: null, baseTop: 0, baseH: 0, baseW: 0, placeholder: null
+  };
+  shStopDrag = st;
+  st.timer = setTimeout(() => shStopDragActivate(st), SH_STOP_LP_DELAY_MS);
+}
+function shStopTouchMove(e) {
+  const st = shStopDrag;
+  if (!st || !e.touches.length) return;
+  const t = e.touches[0];
+  if (!st.active) {
+    // 300ms 안에 8px 넘게 움직이면 세로 스크롤로 보고 롱프레스를 바로 취소한다.
+    if (Math.abs(t.clientX - st.startX) > SH_STOP_LP_CANCEL_PX || Math.abs(t.clientY - st.startY) > SH_STOP_LP_CANCEL_PX) shStopDragAbort();
+    return;
+  }
+  if (e.cancelable) e.preventDefault();   // 끌고 있는 동안 화면 스크롤 잠금
+  shStopDragMove(t.clientX, t.clientY);
+}
+function shStopTouchEnd() {
+  const st = shStopDrag;
+  if (!st) return;
+  if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+  if (!st.active) { shStopDrag = null; return; }   // 짧은 탭 — 시간이면 click 이 시간 수정을 연다
+  const from = st.from, to = st.ins;
+  const card = st.card, wrap = st.wrap, sess = st.sess, origIdx = st.origIdx;
+  const dayKor = getDayKor(currentDate);
+  const curStops = getEffectiveStops(currentDate, dayKor, sess);
+  const valid = from !== to && from >= 0 && from < curStops.length
+    && to >= 0 && to < curStops.length
+    && curStops[from].origIdx === origIdx;
+  // 끌고 있던 카드를 빈칸 자리에 내려놓고 빈칸을 치운다.
+  if (st.placeholder && st.placeholder.parentNode === wrap) wrap.insertBefore(card, st.placeholder);
+  shStopDragCleanupVisual(st);
+  shStopDrag = null;
+  shDragSuppressUntil = Date.now() + 400;
+  if (!valid) {
+    if (to !== from) { renderShuttle(); saveUiScroll(); }   // 안전장치: 어긋나면 원래 화면으로
+    return;
+  }
+  // 자리 순서만 바꾸고, 시간은 자리(k)의 원래 시간을 그대로 둔다.
+  //   예) 0번(6:31) A 를 1번(6:35)으로 내리면 A=6:35, B=6:31
+  const reordered = curStops.slice();
+  const moved = reordered.splice(from, 1)[0];
+  reordered.splice(Math.max(0, Math.min(to, reordered.length)), 0, moved);
+  const newStops = reordered.map((s, k) => ({
+    origIdx: s.origIdx, stop: s.stop, time: curStops[k].time, type: s.type || "stop"
+  }));
+  shRoutePreview = { dateStr: currentDate, sess, stops: newStops };
+  shRoutePending = {
+    kind: "reorder", dateStr: currentDate, dayKor, sess, origIdx: moved.origIdx,
+    stops: shSerializeRouteStops(newStops), stopName: moved.stop,
+    movedFrom: from, movedTo: to,
+    oldTime: curStops[from].time, newTime: curStops[to].time
+  };
+  renderShuttle();
+  shMarkStopJustDropped(sess, moved.origIdx);
+  saveUiScroll();
+  if (shRouteModalTimer) clearTimeout(shRouteModalTimer);
+  shRouteModalTimer = setTimeout(() => {
+    shRouteModalTimer = null;
+    if (!shRoutePending) return;
+    if (shRoutePending.dateStr !== currentDate) { shRouteCancel(); return; }
+    openShRouteModal();
+  }, SH_ROUTE_MODAL_DELAY_MS);
+}
+function shRouteAbortIfPending() {
+  if (shRouteModalTimer) { clearTimeout(shRouteModalTimer); shRouteModalTimer = null; }
+  if (!shRoutePending && !shRoutePreview) return;
+  shRoutePending = null;
+  shRoutePreview = null;
+  closeShRouteModal();
+}
+function shStopTouchCancel() {
+  const st = shStopDrag;
+  if (!st) return;
+  if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+  if (st.active) {
+    shStopDragCleanupVisual(st);
+    shDragSuppressUntil = Date.now() + 400;
+    renderShuttle();
+    saveUiScroll();
+  }
+  shStopDrag = null;
+}
+(function initShStopDrag() {
+  const box = document.getElementById("shStopsContainer");
+  if (!box) return;
+  box.addEventListener("touchstart", shStopTouchStart, { passive: true });
+  box.addEventListener("touchmove", shStopTouchMove, { passive: false });
+  box.addEventListener("touchend", shStopTouchEnd, { passive: true });
+  box.addEventListener("touchcancel", shStopTouchCancel, { passive: true });
+  box.addEventListener("contextmenu", function (e) { if (shStopCardFromTouch(e)) e.preventDefault(); });
+  // 시간 표시(.sh-stop-time) 탭 → 시간 수정 모달 (길게 눌러 끌기를 마친 직후의 click 은 무시)
+  box.addEventListener("click", function (e) {
+    if (Date.now() < shDragSuppressUntil) return;
+    const t = e.target && e.target.closest ? e.target.closest(".sh-stop-time") : null;
+    if (!t) return;
+    const card = t.closest(".sh-stop-card");
+    if (!card || !card.dataset.shSess) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openShStopTimeEdit(Number(card.dataset.shSess), Number(card.dataset.shOrigIdx));
+  });
+})();
+
 // 스크롤 이벤트는 window 로 올라가지 않으므로(버블링 없음) capture 로 받아
 // .app 컨테이너·중첩 가로 스크롤 어느 쪽에서 나도 저장 예약이 걸리게 한다.
 document.addEventListener("scroll", scheduleSaveUiScroll, { passive: true, capture: true });
@@ -4142,6 +4744,6 @@ switchTab("shuttle");
 }
 window.boot = boot;
 </script>
-<script src="app-boot.js?v=1.0.16"></script>
+<script src="app-boot.js?v=1.0.17"></script>
 </body>
 </html>

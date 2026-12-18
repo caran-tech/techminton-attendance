@@ -37,7 +37,10 @@
     permAtt:new RegExp("^att:perm(Add|Del):([월화수목금토일]):(.+)$"),
     permSh: new RegExp("^sh:(perm|rm):([월화수목금토일]):([1-3]):(\\d+)$"),
     // 차량 칩 순서(요일·부·정류장·승하차마다 이름 배열 JSON) — 매주 유지되므로 perm 아래에 둔다
-    shOrder:new RegExp("^sh:order:([월화수목금토일]):([1-3]):(\\d+):(pick|drop)$")
+    shOrder:new RegExp("^sh:order:([월화수목금토일]):([1-3]):(\\d+):(pick|drop)$"),
+    // 차량 정류장 순서·시간 변경(v1.0.17) — 날짜 하루만(days 아래) / 요일별 매주 고정(perm 아래)
+    shRouteDay: new RegExp("^sh:route:day:" + D + ":([1-3])$"),
+    shRouteEff: new RegExp("^sh:route:eff:([월화수목금토일]):([1-3])$")
   };
 
   // RTDB 키에 쓸 수 없는 문자(. # $ [ ] /)는 %XX 로 바꿔 넣는다(실제 이름에는 없음).
@@ -69,6 +72,8 @@
     if ((m = R.permAtt.exec(k))) return ["perm", "att", m[2], enc(m[3]), m[1] === "Add" ? "add" : "del"];
     if ((m = R.permSh.exec(k)))  return ["perm", "shuttle", m[2], m[3], m[4], m[1]];
     if ((m = R.shOrder.exec(k)))  return ["perm", "shuttle", m[1], m[2], m[3], "order", m[4]];
+    if ((m = R.shRouteDay.exec(k))) return ["days", m[1], "shuttle", "routeDay", m[2]];
+    if ((m = R.shRouteEff.exec(k))) return ["perm", "shuttle", m[1], m[2], "routeEff"];
     if (k === "log:timeline")    return ["log", "timeline"];
     return null;
   }
@@ -89,6 +94,7 @@
           return n === 8 ? "sh:" + sub + ":" + d + ":" + p[4] + ":" + p[5] + ":" + p[6] + ":" + dec(p[7]) : null;
         }
         if (sub === "mk")        return n === 6 ? "sh:mk:" + d + ":" + p[4] + ":" + p[5] : null;
+        if (sub === "routeDay")  return n === 5 ? "sh:route:day:" + d + ":" + p[4] : null;
         if (sub === "flex")      return n === 4 ? "sh:flex:" + d : null;
         if (sub === "autoAtt")   return n === 5 ? "sh:autoAtt:" + d + ":" + dec(p[4])
                                  : n === 6 ? "sh:autoAtt:" + d + ":" + dec(p[4]) + ":" + p[5] : null;
@@ -100,6 +106,7 @@
     if (p[0] === "perm" && n >= 3) {
       if (p[1] === "att")     return n === 5 ? "att:perm" + (p[4] === "add" ? "Add" : "Del") + ":" + p[2] + ":" + dec(p[3]) : null;
       if (p[1] === "shuttle") {
+        if (n === 5 && p[4] === "routeEff") return "sh:route:eff:" + p[2] + ":" + p[3];
         if (n === 6 && (p[5] === "perm" || p[5] === "rm")) return "sh:" + p[5] + ":" + p[2] + ":" + p[3] + ":" + p[4];
         if (n === 7 && p[5] === "order") return "sh:order:" + p[2] + ":" + p[3] + ":" + p[4] + ":" + p[6];
         return null;
@@ -109,7 +116,7 @@
   }
 
   // RTDB 에서는 배열/객체 통째로 두는 키(값이 문자열이 아니어도 잎으로 취급)
-  var OBJECT_LEAF = /^(sh:mk:|sh:perm:|sh:rm:|sh:order:|att:perm(Add|Del):|att:mkSet:|sh:attMkToSh:)/;
+  var OBJECT_LEAF = /^(sh:mk:|sh:perm:|sh:rm:|sh:order:|sh:route:day:|sh:route:eff:|att:perm(Add|Del):|att:mkSet:|sh:attMkToSh:)/;
   var SKIP_SYNC = /^ui:scroll:/;                 // 기기 값
   var LOCAL_ONLY = /^(roster:|pending:|sync:)/;  // 이 기기에만
 

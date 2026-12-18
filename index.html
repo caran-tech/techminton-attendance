@@ -2,7 +2,7 @@
 <html lang="ko" data-wide>
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>테크민턴 출석부 차량 운행</title>
 <meta name="description" content="태전 테크민턴 출석부 · 차량 운행">
 <link rel="manifest" href="manifest.webmanifest">
@@ -69,12 +69,16 @@
       --chip-pick-border: #f472b6;
     }
   }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  html, body, button, .chip, .sh-chip { touch-action: manipulation; }
+  /* 두 번 빠르게 탭해도 화면이 확대되지 않게 한다(iOS Safari·안드로이드 더블탭 확대 차단).
+     manipulation 은 더블탭 확대만 막고 스크롤은 그대로 허용한다.
+     스크롤 영역(.app·.sh-stops 는 pan-y, 월별 표 .table-wrap 는 pan-x pan-y)은 각자 규칙을 그대로 쓴다. */
   /* iOS WKWebView 에서 위아래로 빠르게 팍팍 밀 때 WebView 뒤 흰 바탕이 번쩍이는 현상 방지.
      루트(html·body)는 화면 높이에 고정하고 스크롤을 막는다 → 러버밴드 바운스 자체가 없다.
      실제 스크롤은 .app 하나가 맡고, 그 바탕을 페이지 바탕색(--bg)으로 칠해 두어
      스크롤 끝에서 튕겨도 흰색이 아니라 앱 바탕색이 보인다.
-     touch-action 은 여기서 막지 않는다 — 월별 표(.table-wrap)가 옆으로 스크롤해야 하기 때문. */
+     스크롤 영역의 touch-action 은 각 영역 규칙이 정한다 — 월별 표(.table-wrap)는 pan-x pan-y. */
   html {
     height: 100%;
     background: var(--bg);
@@ -1323,8 +1327,8 @@
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
-<script src="firebase-config.js?v=1.0.9"></script>
-<script src="store.js?v=1.0.9"></script>
+<script src="firebase-config.js?v=1.0.10"></script>
+<script src="store.js?v=1.0.10"></script>
 <script>
 var STUDENTS = [];        /* 로그인 뒤 attendance/roster 에서 채운다 */
 var SHUTTLE_ROUTES = {};  /* 로그인 뒤 attendance/roster/routes 에서 채운다 */
@@ -3006,12 +3010,17 @@ function unlinkAttMakeup(sid) {
 }
 
 // --- 원생 ↔ 노선 정류장 매칭 / 부 이동 / 출석부 보강 → 차량 자동 보강 ---
-// 정류장 이름이 조금 달라도(매천센트럴파크정문 / 매천센트럴파크상가 / 매천센트럴파크 정문 앞) 같은 곳으로 묶어 매칭한다.
+// 정류장 이름이 조금 달라도 같은 곳으로 묶어 매칭한다.
+//   매천센트럴파크 정문 앞 / 매천센트럴파크상가 / 매천센트럴파크정문 → 매천센트럴파크
+//   협성휴포레 키즈스테이션 / 협성휴포레 → 협성휴포레
+//   대백인터빌 / 대백인터빌 102동 / 대백인터빌 103동 → 대백인터빌
 // 화면 표시 이름과 sh:st:·sh:mk: 키(부·정류장 번호 idx 기준)는 그대로 두고, 매칭에만 이 정규화 키를 쓴다.
 function shStopKey(name) {
   const raw = String(name == null ? "" : name).replace(/\s+/g, "");
   if (!raw) return "";
   if (raw.indexOf("매천센트럴파크") === 0) return "매천센트럴파크";
+  if (raw.indexOf("협성휴포레") === 0) return "협성휴포레";
+  if (raw.indexOf("대백인터빌") === 0) return "대백인터빌";
   return raw;
 }
 function shStopMatches(a, b) {
@@ -3617,6 +3626,6 @@ switchTab("shuttle");
 }
 window.boot = boot;
 </script>
-<script src="app-boot.js?v=1.0.9"></script>
+<script src="app-boot.js?v=1.0.10"></script>
 </body>
 </html>

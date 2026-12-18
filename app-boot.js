@@ -77,6 +77,18 @@
   provider.setCustomParameters({ prompt: "select_account" });
 
   /* ---------- 원생 명단 ---------- */
+  // 정류장 표시 이름 통일 (2026-12-18): RTDB 에 남아 있는 옛 이름도 불러온 직후 같은 이름으로 맞춘다.
+  //   매천센트럴파크상가 / 매천센트럴파크정문 / 매천센트럴파크 정문 앞 → 매천센트럴파크 정문 앞
+  //   협성휴포레 / 협성휴포레 키즈스테이션 → 협성휴포레 키즈스테이션
+  //   대백인터빌 102동 / 대백인터빌 103동 / 대백인터빌 → 대백인터빌
+  // sh:st:·sh:mk: 키는 정류장 번호(idx) 기준이라 기존 기록에는 영향이 없다.
+  function normalizeStopName(name) {
+    var s = String(name == null ? "" : name).trim();
+    if (s.indexOf("매천센트럴파크") === 0) return "매천센트럴파크 정문 앞";
+    if (s.indexOf("협성휴포레") === 0) return "협성휴포레 키즈스테이션";
+    if (s.indexOf("대백인터빌") === 0) return "대백인터빌";
+    return name == null ? "" : String(name);
+  }
   function normalizeItems(v) {
     if (!v) return [];
     var arr = Array.isArray(v) ? v : Object.keys(v).sort(function (a, b) { return a - b; }).map(function (k) { return v[k]; });
@@ -100,7 +112,7 @@
         dd[sess] = arr.filter(Boolean).map(function (st) {
           return {
             time: st.time || "",
-            stop: st.stop || "",
+            stop: normalizeStopName(st.stop || ""),
             drop: normalizeItems(st.drop),
             pick: normalizeItems(st.pick)
           };
@@ -114,7 +126,20 @@
     window.STUDENTS.length = 0;
     (students || []).forEach(function (s) { if (s && s.id) window.STUDENTS.push(s); });
     Object.keys(window.SHUTTLE_ROUTES).forEach(function (k) { delete window.SHUTTLE_ROUTES[k]; });
-    Object.keys(routes || {}).forEach(function (k) { window.SHUTTLE_ROUTES[k] = routes[k]; });
+    Object.keys(routes || {}).forEach(function (k) {
+      var day = routes[k] || {}, fixed = {};
+      Object.keys(day).forEach(function (sess) {
+        var stops = day[sess];
+        if (!Array.isArray(stops)) { fixed[sess] = stops; return; }
+        fixed[sess] = stops.map(function (st) {
+          var copy = {};
+          Object.keys(st || {}).forEach(function (f) { copy[f] = st[f]; });
+          copy.stop = normalizeStopName(copy.stop);
+          return copy;
+        });
+      });
+      window.SHUTTLE_ROUTES[k] = fixed;
+    });
   }
   function loadRoster() {
     return db.ref("attendance/roster").once("value").then(function (snap) {

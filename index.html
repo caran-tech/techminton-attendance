@@ -990,18 +990,52 @@
     cursor: pointer;
   }
   .sh-chip.confirming { outline: 2px solid var(--absent); outline-offset: -2px; }
-  /* 길게 눌러 순서 바꾸기: 끌고 있는 칩은 살짝 떠 보이고, 놓일 자리 줄을 보여 준다. */
+  /* 길게 눌러 순서 바꾸기: 끌고 있는 칩은 손가락을 따라 화면에 떠 있고(position:fixed),
+     원래 자리(와 들어갈 자리)에는 같은 높이의 빈칸(.sh-placeholder)이 남아
+     나머지 칩들이 실시간으로 위아래로 비켜선다. */
   .sh-chip.sh-dragging {
-    position: relative;
-    z-index: 50;
-    transform: scale(1.03);
-    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
+    position: fixed;
+    z-index: 60;
+    margin: 0;
+    pointer-events: none;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.24);
     outline: 2px solid var(--accent);
     outline-offset: 1px;
     transition: none;
+    will-change: transform;
+    transform-origin: center center;
   }
-  .sh-chip.sh-drop-before { box-shadow: inset 0 3px 0 0 var(--accent); }
-  .sh-chip.sh-drop-after { box-shadow: inset 0 -3px 0 0 var(--accent); }
+  .sh-placeholder {
+    flex: 0 0 auto;
+    width: 100%;
+    border: 1.5px dashed var(--accent);
+    border-radius: 9px;
+    background: var(--accent-bg);
+    opacity: 0.75;
+    box-sizing: border-box;
+    pointer-events: none;
+  }
+  /* 순서를 바꿔 내려놓은 칩: 살짝 튀어 오르며 파란빛 링이 사르르 사라진다. */
+  .sh-chip.sh-just-dropped {
+    animation: shJustDropped 450ms cubic-bezier(0.22, 0.9, 0.3, 1);
+  }
+  @keyframes shJustDropped {
+    0% {
+      transform: scale(1.06);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.55), 0 6px 14px rgba(37, 99, 235, 0.28);
+      filter: brightness(1.06);
+    }
+    45% {
+      transform: scale(0.985);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.32), 0 3px 10px rgba(37, 99, 235, 0.18);
+      filter: brightness(1.02);
+    }
+    100% {
+      transform: scale(1);
+      box-shadow: 0 0 0 7px rgba(37, 99, 235, 0), 0 0 0 rgba(37, 99, 235, 0);
+      filter: brightness(1);
+    }
+  }
   body.sh-dragging-active {
     -webkit-user-select: none;
     user-select: none;
@@ -1385,8 +1419,8 @@
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
-<script src="firebase-config.js?v=1.0.14"></script>
-<script src="store.js?v=1.0.14"></script>
+<script src="firebase-config.js?v=1.0.15"></script>
+<script src="store.js?v=1.0.15"></script>
 <script>
 var STUDENTS = [];        /* 로그인 뒤 attendance/roster 에서 채운다 */
 var SHUTTLE_ROUTES = {};  /* 로그인 뒤 attendance/roster/routes 에서 채운다 */
@@ -3796,14 +3830,20 @@ function renderShuttle() {
   });
 }
 
-// --- 차량 칩 길게 눌러(300ms) 위아래로 끌어 순서 바꾸기 (모바일 터치) ---
+// --- 차량 칩 길게 눌러(300ms) 위아래로 끌어 순서 바꾸기 (모바일 터치, v1.0.15 실시간 빈칸) ---
 // 짧게 탭하면 기존처럼 click → cycleShStatus. 300ms 안에 8px 넘게 움직이면 롱프레스를 취소해
-// 스크롤을 방해하지 않는다. 롱프레스가 발동하면 touchmove preventDefault 로 화면을 잠그고
-// 손가락을 따라 칩을 움직여, 같은 정류장·같은 승하차 안의 다른 위치에 놓으면 순서를 저장한다.
+// 스크롤을 방해하지 않는다. 롱프레스가 발동하면 칩을 position:fixed 로 공중에 띄워 손가락을 따라
+// 움직이고, 원래 자리에는 같은 높이의 빈칸 플레이스홀더(.sh-placeholder)를 둔다. 손가락이 다른
+// 칩의 중간선을 넘을 때마다 빈칸을 그 위치로 옮겨(나머지 칩은 transition 으로 비켜섬) 들어갈
+// 자리를 보여 주고, 손을 떼면 그 빈칸 순서대로 sh:order:(요일):(부):(정류장):(승하차)에 저장한다.
 const SH_LP_DELAY_MS = 300;
 const SH_LP_CANCEL_PX = 8;
+const SH_FLIP_MS = 190;
+const SH_DROP_FX_CLASS = "sh-just-dropped";
+const SH_DROP_FX_MS = 450;
 let shLpState = null;         // 누르는 중이거나 끌고 있는 칩 하나
 let shDragSuppressUntil = 0;  // 끌기를 마친 직후의 click(상태 변경)을 무시할 시각
+let shDropFxTimer = null;     // 방금 놓은 칩의 안착 이펙트 정리 타이머
 
 function shChipFromTouch(e) {
   const t = e.target;
@@ -3812,13 +3852,60 @@ function shChipFromTouch(e) {
   if (!chip || !chip.closest(".sh-chips")) return null;
   return chip;
 }
+// FLIP: 빈칸을 옮겨 레이아웃이 바뀐 뒤, 칩들이 새 자리로 미끄러지도록 transform 으로 이어 준다.
+function shPlaceholderTo(st, to, others) {
+  const before = others.map(c => c.getBoundingClientRect().top);
+  others.forEach(c => {
+    c.__shFlipTok = (c.__shFlipTok || 0) + 1;
+    c.style.transition = "none";
+    c.style.transform = "";
+  });
+  const ref = others[to] || null;
+  st.list.insertBefore(st.placeholder, ref);
+  st.ins = to;
+  const after = others.map(c => c.getBoundingClientRect().top);
+  let moved = false;
+  others.forEach((c, i) => {
+    const dy = before[i] - after[i];
+    if (Math.abs(dy) < 0.5) { c.style.transition = ""; return; }   // 제자리인 칩은 inline transition 정리
+    c.style.transform = `translateY(${dy}px)`;
+    moved = true;
+  });
+  if (!moved) return;
+  void st.list.offsetHeight;   // 위 transform 을 먼저 반영(강제 reflow)
+  others.forEach((c, i) => {
+    if (Math.abs(before[i] - after[i]) < 0.5) return;
+    c.style.transition = `transform ${SH_FLIP_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
+    c.style.transform = "translateY(0)";
+    const token = c.__shFlipTok;
+    setTimeout(() => {
+      if (c.__shFlipTok !== token) return;
+      c.style.transition = "";
+      c.style.transform = "";
+    }, SH_FLIP_MS + 20);
+  });
+}
 function shLpCleanupVisual(st) {
   if (!st) return;
   if (st.chip) {
     st.chip.classList.remove("sh-dragging");
     st.chip.style.transform = "";
+    st.chip.style.left = "";
+    st.chip.style.top = "";
+    st.chip.style.width = "";
+    st.chip.style.height = "";
   }
-  if (st.list) st.list.querySelectorAll(".sh-drop-before,.sh-drop-after").forEach(el => el.classList.remove("sh-drop-before", "sh-drop-after"));
+  if (st.placeholder && st.placeholder.parentNode) st.placeholder.parentNode.removeChild(st.placeholder);
+  st.placeholder = null;
+  if (st.list) {
+    st.list.querySelectorAll(".sh-chip").forEach(c => {
+      if (c === st.chip) return;
+      if (!c.style.transform && !c.style.transition) return;
+      c.__shFlipTok = (c.__shFlipTok || 0) + 1;
+      c.style.transition = "";
+      c.style.transform = "";
+    });
+  }
   document.body.classList.remove("sh-dragging-active");
 }
 function shLpAbort() {
@@ -3835,30 +3922,61 @@ function shLpActivate(st) {
   st.timer = null;
   if (shLpState !== st) return;
   if (!st.chip.isConnected) { shLpState = null; return; }
+  const rect = st.chip.getBoundingClientRect();
   st.active = true;
   st.from = Array.from(st.list.querySelectorAll(".sh-chip")).indexOf(st.chip);
   st.ins = st.from;
+  st.baseTop = rect.top;
+  st.baseH = rect.height;
+  // 원래 자리에 칩과 같은 높이의 빈칸을 두고, 칩은 fixed 로 띄워 흐름에서 뺀다.
+  const ph = document.createElement("div");
+  ph.className = "sh-placeholder";
+  ph.setAttribute("aria-hidden", "true");
+  ph.style.height = rect.height + "px";
+  st.list.insertBefore(ph, st.chip);
+  st.placeholder = ph;
   st.chip.classList.add("sh-dragging");
+  st.chip.style.left = rect.left + "px";
+  st.chip.style.top = rect.top + "px";
+  st.chip.style.width = rect.width + "px";
+  st.chip.style.height = rect.height + "px";
+  st.chip.style.transform = "translate3d(0px, 0px, 0) scale(1.03)";
   document.body.classList.add("sh-dragging-active");
   try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) {}
 }
-function shLpMove(y) {
+function shLpMove(x, y) {
   const st = shLpState;
   if (!st || !st.active) return;
-  st.chip.style.transform = `translateY(${y - st.startY}px) scale(1.03)`;
+  const dx = x - st.startX, dy = y - st.startY;
+  st.chip.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.03)`;
+  // 끌고 있는 칩의 가운데가 다른 칩의 가운데를 넘으면 그 위치로 빈칸을 옮긴다.
+  const centerY = st.baseTop + dy + st.baseH / 2;
   const others = Array.from(st.list.querySelectorAll(".sh-chip")).filter(c => c !== st.chip);
-  st.list.querySelectorAll(".sh-drop-before,.sh-drop-after").forEach(el => el.classList.remove("sh-drop-before", "sh-drop-after"));
   let ins = 0;
   for (const c of others) {
     const r = c.getBoundingClientRect();
-    if (y > r.top + r.height / 2) ins++;
+    if (centerY > r.top + r.height / 2) ins++;
     else break;
   }
-  st.ins = ins;
-  if (others.length) {
-    if (ins < others.length) others[ins].classList.add("sh-drop-before");
-    else others[others.length - 1].classList.add("sh-drop-after");
-  }
+  if (ins !== st.ins) shPlaceholderTo(st, ins, others);
+}
+// renderShuttle() 로 다시 그린 직후, 방금 옮긴 칩에 잠깐 안착 이펙트를 붙인다(끝나면 정리).
+function shMarkJustDropped(sess, idx, type, id) {
+  const list = document.querySelector(`.sh-chips[data-sh-sess="${sess}"][data-sh-idx="${idx}"][data-sh-type="${type}"]`);
+  if (!list || !id) return;
+  const chip = Array.from(list.querySelectorAll(".sh-chip")).find(c => (c.dataset.shId || "") === id);
+  if (!chip) return;
+  document.querySelectorAll(".sh-chip." + SH_DROP_FX_CLASS).forEach(c => c.classList.remove(SH_DROP_FX_CLASS));
+  chip.classList.remove(SH_DROP_FX_CLASS);
+  void chip.offsetWidth;   // 같은 칩을 다시 옮겼을 때도 애니메이션이 처음부터 시작되게
+  chip.classList.add(SH_DROP_FX_CLASS);
+  const done = () => {
+    chip.classList.remove(SH_DROP_FX_CLASS);
+    chip.removeEventListener("animationend", done);
+  };
+  chip.addEventListener("animationend", done);
+  clearTimeout(shDropFxTimer);
+  shDropFxTimer = setTimeout(() => { chip.classList.remove(SH_DROP_FX_CLASS); }, SH_DROP_FX_MS + 200);
 }
 function shStopsTouchStart(e) {
   if (shLpState) shLpAbort();      // 두 번째 손가락 등 — 이전 동작 정리
@@ -3875,7 +3993,8 @@ function shStopsTouchStart(e) {
     type: list.dataset.shType,
     id: chip.dataset.shId || "",
     startX: t.clientX, startY: t.clientY,
-    active: false, timer: null, from: 0, ins: 0
+    active: false, timer: null, from: 0, ins: 0,
+    baseTop: 0, baseH: 0, placeholder: null
   };
   shLpState = st;
   st.timer = setTimeout(() => shLpActivate(st), SH_LP_DELAY_MS);
@@ -3890,7 +4009,7 @@ function shStopsTouchMove(e) {
     return;
   }
   if (e.cancelable) e.preventDefault();   // 끌고 있는 동안 화면 스크롤 잠금
-  shLpMove(t.clientY);
+  shLpMove(t.clientX, t.clientY);
 }
 function shStopsTouchEnd() {
   const st = shLpState;
@@ -3899,15 +4018,19 @@ function shStopsTouchEnd() {
   if (!st.active) { shLpState = null; return; }   // 짧은 탭 — 기존 click 이 상태를 바꾼다
   const from = st.from, to = st.ins;
   const draggedId = st.id || st.chip.dataset.shId;
-  const ids = Array.from(st.list.querySelectorAll(".sh-chip")).map(c => c.dataset.shId || "");
+  const list = st.list, sess = st.sess, idx = st.idx, type = st.type;
+  // 끌고 있던 칩을 빈칸 자리에 내려놓고 빈칸을 치운다.
+  if (st.placeholder && st.placeholder.parentNode === list) list.insertBefore(st.chip, st.placeholder);
   shLpCleanupVisual(st);
+  const ids = Array.from(list.querySelectorAll(".sh-chip")).map(c => c.dataset.shId || "");
   shLpState = null;
   shDragSuppressUntil = Date.now() + 400;
   if (!draggedId || to === from) return;
   const cur = ids.filter(id => id !== draggedId);
   cur.splice(Math.max(0, Math.min(to, cur.length)), 0, draggedId);
-  LS.setItem(shOrderKey(getDayKor(currentDate), st.sess, st.idx, st.type), JSON.stringify(cur));
+  LS.setItem(shOrderKey(getDayKor(currentDate), sess, idx, type), JSON.stringify(cur));
   renderShuttle();
+  shMarkJustDropped(sess, idx, type, draggedId);
   saveUiScroll();
 }
 function shStopsTouchCancel() {
@@ -3961,6 +4084,6 @@ switchTab("shuttle");
 }
 window.boot = boot;
 </script>
-<script src="app-boot.js?v=1.0.14"></script>
+<script src="app-boot.js?v=1.0.15"></script>
 </body>
 </html>

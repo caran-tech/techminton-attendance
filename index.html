@@ -1364,8 +1364,8 @@
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
-<script src="firebase-config.js?v=1.0.11"></script>
-<script src="store.js?v=1.0.11"></script>
+<script src="firebase-config.js?v=1.0.12"></script>
+<script src="store.js?v=1.0.12"></script>
 <script>
 var STUDENTS = [];        /* 로그인 뒤 attendance/roster 에서 채운다 */
 var SHUTTLE_ROUTES = {};  /* 로그인 뒤 attendance/roster/routes 에서 채운다 */
@@ -1993,8 +1993,23 @@ function syncDatePickers() {
 }
 function pickDateFromInput(inp) {
   const v = inp && inp.value;
-  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) { syncDatePickers(); return; }
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) { syncDatePickers(); closeNativePicker(inp); return; }
   setCurrentDate(v);
+  closeNativePicker(inp);
+}
+// 아이폰 사파리는 날짜를 골라도(<input type="date"> 의 change) 달력 팝업이 화면에 남는다.
+// 날짜를 고른 직후 포커스를 빼서 네이티브 달력 창을 즉시 닫는다.
+function closeNativePicker(inp) {
+  try { if (inp && typeof inp.blur === "function") inp.blur(); } catch (err) {}
+  const ae = document.activeElement;
+  if (ae && ae !== inp && ae !== document.body && typeof ae.blur === "function") {
+    try { ae.blur(); } catch (err) {}
+  }
+  // change 처리 중에는 blur 가 먹지 않는 경우가 있어 한 틱 뒤 한 번 더 닫는다.
+  // (이미 포커스가 없으면 blur 는 아무 일도 하지 않는다)
+  setTimeout(() => {
+    try { if (inp && typeof inp.blur === "function") inp.blur(); } catch (err) {}
+  }, 0);
 }
 function setCurrentDate(dateStr) {
   attDelPending = "";
@@ -3703,6 +3718,6 @@ switchTab("shuttle");
 }
 window.boot = boot;
 </script>
-<script src="app-boot.js?v=1.0.11"></script>
+<script src="app-boot.js?v=1.0.12"></script>
 </body>
 </html>

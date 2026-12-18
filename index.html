@@ -539,11 +539,9 @@
   }
   .stu-card.future-start:active { transform: none; }
   .stu-card.future-start .stu-name { color: #9a3412; }
-  .stu-card.future-start .stu-badge { background: #ffedd5; color: #c2410c; }
   @media (prefers-color-scheme: dark) {
     .stu-card.future-start { background: #2a1a0b; border-color: #c2410c; }
     .stu-card.future-start .stu-name { color: #fdba74; }
-    .stu-card.future-start .stu-badge { background: #431407; color: #fdba74; }
   }
   /* 오늘 출석 카드: 삭제 / 부 이동 */
   .stu-ctl { display: inline-flex; align-items: center; gap: 4px; }
@@ -2500,7 +2498,8 @@ function renderToday() {
         const btn = document.createElement("button");
         btn.className = "stu-card" + (future ? " future-start" : (st === "P" ? " present" : st === "A" ? " absent" : ""));
         btn.onclick = future ? () => showFutureStartToast(s) : () => cycleStatus(s.id, sess.key);
-        const statusText = future ? "예정" : st === "P" ? "✓ 출석" : st === "A" ? "✕ 결석" : "미체크";
+        const statusText = future ? "" : st === "P" ? "✓ 출석" : st === "A" ? "✕ 결석" : "미체크";
+        const statusHtml = statusText ? `<span class="stu-badge">${statusText}</span>` : "";
         const gradeShort = (s.age.match(/\(([^)]+)\)/) || ["", ""])[1];
         const futureTag = beforeStart ? `<span class="future-badge">${startBadgeText(s)}</span>` : "";
         const tag = kind === "mk" ? '<span class="makeup-tag">보강</span>'
@@ -2518,7 +2517,7 @@ function renderToday() {
         btn.innerHTML = `
           <div class="stu-top">
             <span class="stu-name">${s.name}${tag}</span>${futureTag}
-            <span class="stu-badge">${statusText}</span>
+            ${statusHtml}
           </div>
           ${moveRow}
           <div class="stu-meta">

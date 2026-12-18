@@ -8,7 +8,7 @@
  *  · 캐시 이름은 `tm-school-` 접두사로만 지운다 — 체육관 출석부(루트)의 캐시(tm-att-…)를 건드리지 않는다.
  *  · 학생 명단은 캐시에 넣지 않는다(로그인 뒤 Firebase 에서만 받는다).
  */
-const VERSION = "tm-school-v2";  // 2026-12-18 UI 업데이트 (이름 23px·키패드 34px·탭 중앙·더블탭 확대 방지)
+const VERSION = "tm-school-v3";  // 2026-12-18 갤럭시 위아래 스크롤 복구 (overflow-x:clip)
 const CACHE_PREFIX = "tm-school-";
 const SHELL = [
   "./",

@@ -1015,26 +1015,81 @@
     box-sizing: border-box;
     pointer-events: none;
   }
-  /* 순서를 바꿔 내려놓은 칩: 살짝 튀어 오르며 파란빛 링이 사르르 사라진다. */
+  /* 순서를 바꿔 내려놓은 칩: 자리에 쏙 안착(0~20%) → 한 박자 뒤 진짜 빛처럼 하얗게 반짝!(25~75%)
+     → 원래 칩 색으로 깔끔히 복귀(75~100%). 총 700ms.
+     바탕색은 .boarded/.walk 등이 !important 로 고정하고 있어서, 칩 안쪽에 겹치는 ::after
+     빛 레이어로 그린다(어떤 칩 색에서도 똑같이 보이게). */
   .sh-chip.sh-just-dropped {
-    animation: shJustDropped 450ms cubic-bezier(0.22, 0.9, 0.3, 1);
+    position: relative;
+    overflow: hidden;
+    z-index: 3;
+    animation: shJustDropped 700ms cubic-bezier(0.22, 0.9, 0.3, 1) both;
   }
+  /* 대각선 하얀 빛줄기가 왼쪽에서 오른쪽으로 촥 스쳐 지나가는 광택 스윕
+     + 가장자리에서 번지는 흰/금빛 글로우(가운데 이름은 읽을 수 있게 옅게) */
+  .sh-chip.sh-just-dropped::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    /* 칩 바탕 위·글자 아래에 그린다(z-index:-1). 빛이 칩 표면을 쓸고 지나가도
+       원생 이름·상태 글자는 끝까지 또렷하게 남는다(현장에서 바로 읽어야 하므로). */
+    z-index: -1;
+    background-image:
+      linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.9) 50%, rgba(255, 248, 214, 0.65) 56%, transparent 80%),
+      radial-gradient(150% 230% at 50% 50%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.55) 58%, rgba(255, 236, 179, 0.95) 100%);
+    background-repeat: no-repeat;
+    background-size: 240% 100%, 100% 100%;
+    background-position: 100% 0, 0 0;
+    opacity: 0;
+    box-shadow: inset 0 0 0 0 rgba(255, 214, 102, 0);
+    animation: shDropGloss 700ms ease-out both;
+  }
+  /* 빛이 지나가는 동안만 이름에 옅은 그림자를 줘서, 다크 모드처럼 흰 글자여도
+     하얗게 번지는 순간에 이름이 사라지지 않게 한다. */
+  .sh-chip.sh-just-dropped .sh-chip-name { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
   @keyframes shJustDropped {
+    /* 0~20%: 자리에 쏙 안착하는 짧은 바운스 */
     0% {
-      transform: scale(1.06);
-      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.55), 0 6px 14px rgba(37, 99, 235, 0.28);
-      filter: brightness(1.06);
+      transform: scale(1.05, 0.94) translateY(-2px);
+      filter: brightness(1.03) drop-shadow(0 0 0 rgba(255, 255, 255, 0));
     }
-    45% {
-      transform: scale(0.985);
-      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.32), 0 3px 10px rgba(37, 99, 235, 0.18);
-      filter: brightness(1.02);
+    10% { transform: scale(0.97, 1.03) translateY(1px); }
+    20% {
+      transform: scale(1) translateY(0);
+      filter: brightness(1) drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+    }
+    /* 25~75%: 손을 뗀 직후 한 박자 뒤, 칩 전체가 흰/금빛으로 환하게 반짝! */
+    30% {
+      transform: scale(1.015);
+      filter: brightness(1.1) drop-shadow(0 0 2px rgba(255, 255, 255, 0.9)) drop-shadow(0 0 8px rgba(255, 214, 102, 0.6));
+    }
+    44% {
+      transform: scale(1.04);
+      filter: brightness(1.16) drop-shadow(0 0 3px rgba(255, 255, 255, 1)) drop-shadow(0 0 13px rgba(255, 202, 82, 0.8));
+    }
+    60% {
+      transform: scale(1.02);
+      filter: brightness(1.08) drop-shadow(0 0 2px rgba(255, 255, 255, 0.7)) drop-shadow(0 0 8px rgba(255, 236, 179, 0.65));
+    }
+    /* 75~100%: 원래 칩 색으로 깔끔하게 복귀 */
+    80% {
+      transform: scale(1);
+      filter: brightness(1) drop-shadow(0 0 0 rgba(255, 236, 179, 0));
     }
     100% {
       transform: scale(1);
-      box-shadow: 0 0 0 7px rgba(37, 99, 235, 0), 0 0 0 rgba(37, 99, 235, 0);
-      filter: brightness(1);
+      filter: brightness(1) drop-shadow(0 0 0 rgba(255, 236, 179, 0));
     }
+  }
+  /* 광택 스윕과 함께 칩 안쪽 테두리를 따라 흰→금빛 링이 번졌다 사라진다(테두리 둥근 모양 그대로). */
+  @keyframes shDropGloss {
+    0%, 24% { opacity: 0; background-position: 100% 0, 0 0; box-shadow: inset 0 0 0 0 rgba(255, 214, 102, 0); }
+    34% { opacity: 1; background-position: 95% 0, 0 0; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.95); }
+    52% { opacity: 1; background-position: 45% 0, 0 0; box-shadow: inset 0 0 0 3px rgba(255, 214, 102, 1); }
+    72% { opacity: 0.9; background-position: -8% 0, 0 0; box-shadow: inset 0 0 0 2px rgba(255, 236, 179, 0.6); }
+    82%, 100% { opacity: 0; background-position: -20% 0, 0 0; box-shadow: inset 0 0 0 0 rgba(255, 236, 179, 0); }
   }
   body.sh-dragging-active {
     -webkit-user-select: none;
@@ -1419,8 +1474,8 @@
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
-<script src="firebase-config.js?v=1.0.15"></script>
-<script src="store.js?v=1.0.15"></script>
+<script src="firebase-config.js?v=1.0.16"></script>
+<script src="store.js?v=1.0.16"></script>
 <script>
 var STUDENTS = [];        /* 로그인 뒤 attendance/roster 에서 채운다 */
 var SHUTTLE_ROUTES = {};  /* 로그인 뒤 attendance/roster/routes 에서 채운다 */
@@ -3830,7 +3885,7 @@ function renderShuttle() {
   });
 }
 
-// --- 차량 칩 길게 눌러(300ms) 위아래로 끌어 순서 바꾸기 (모바일 터치, v1.0.15 실시간 빈칸) ---
+// --- 차량 칩 길게 눌러(300ms) 위아래로 끌어 순서 바꾸기 (모바일 터치, v1.0.15 실시간 빈칸 / v1.0.16 안착 후 반짝) ---
 // 짧게 탭하면 기존처럼 click → cycleShStatus. 300ms 안에 8px 넘게 움직이면 롱프레스를 취소해
 // 스크롤을 방해하지 않는다. 롱프레스가 발동하면 칩을 position:fixed 로 공중에 띄워 손가락을 따라
 // 움직이고, 원래 자리에는 같은 높이의 빈칸 플레이스홀더(.sh-placeholder)를 둔다. 손가락이 다른
@@ -3840,7 +3895,8 @@ const SH_LP_DELAY_MS = 300;
 const SH_LP_CANCEL_PX = 8;
 const SH_FLIP_MS = 190;
 const SH_DROP_FX_CLASS = "sh-just-dropped";
-const SH_DROP_FX_MS = 450;
+const SH_DROP_FX_MS = 700;                  // 안착 바운스 + 한 박자 뒤 반짝 + 복귀 (CSS 애니메이션과 같은 길이)
+const SH_DROP_FX_CLEAN_MS = SH_DROP_FX_MS + 200;   // animationend 가 안 올 때를 대비한 정리 폴백(넉넉하게)
 let shLpState = null;         // 누르는 중이거나 끌고 있는 칩 하나
 let shDragSuppressUntil = 0;  // 끌기를 마친 직후의 click(상태 변경)을 무시할 시각
 let shDropFxTimer = null;     // 방금 놓은 칩의 안착 이펙트 정리 타이머
@@ -3970,13 +4026,15 @@ function shMarkJustDropped(sess, idx, type, id) {
   chip.classList.remove(SH_DROP_FX_CLASS);
   void chip.offsetWidth;   // 같은 칩을 다시 옮겼을 때도 애니메이션이 처음부터 시작되게
   chip.classList.add(SH_DROP_FX_CLASS);
-  const done = () => {
+  const done = (e) => {
+    // ::after 의 광택 스윕 animationend 도 같은 칩으로 올라오므로 칩 본체 애니메이션만 본다.
+    if (e && e.animationName && e.animationName !== "shJustDropped") return;
     chip.classList.remove(SH_DROP_FX_CLASS);
     chip.removeEventListener("animationend", done);
   };
   chip.addEventListener("animationend", done);
   clearTimeout(shDropFxTimer);
-  shDropFxTimer = setTimeout(() => { chip.classList.remove(SH_DROP_FX_CLASS); }, SH_DROP_FX_MS + 200);
+  shDropFxTimer = setTimeout(() => { chip.classList.remove(SH_DROP_FX_CLASS); }, SH_DROP_FX_CLEAN_MS);
 }
 function shStopsTouchStart(e) {
   if (shLpState) shLpAbort();      // 두 번째 손가락 등 — 이전 동작 정리
@@ -4084,6 +4142,6 @@ switchTab("shuttle");
 }
 window.boot = boot;
 </script>
-<script src="app-boot.js?v=1.0.15"></script>
+<script src="app-boot.js?v=1.0.16"></script>
 </body>
 </html>

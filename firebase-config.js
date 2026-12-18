@@ -20,6 +20,6 @@ window.ALLOWED_EMAILS = ["tjtechminton@gmail.com"];
 
 /* Apps Script 배포 후 나온 주소를 그대로 넣으면 `📤 시트 보내기` 가 바로 동작합니다.
    예) "https://script.google.com/macros/s/AKfycb.../exec" */
-window.APPS_SCRIPT_URL = "";
+window.APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyO9R80jV4nFcAHuODrtm3_8oxX0TUD5xcfUlEZyCsNVjLVE0EDNFr5btdDHDhvlQaw/exec";
 
-window.APP_VERSION = "1.0.7 (2026-12-18)";
+window.APP_VERSION = "1.0.8 (2026-12-18)";

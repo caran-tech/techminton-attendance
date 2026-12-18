@@ -794,6 +794,10 @@
     text-align: left;
     min-width: 0;
     max-width: 100%;
+    /* 길게 누를 때 iOS 텍스트 선택·콜아웃 팝업이 뜨지 않게 */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
   }
   /* 이름이 칸보다 길면 칸 안에서 말줄임(칩이 옆으로 삐져나가지 않게). */
   .sh-chip-name { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -986,6 +990,23 @@
     cursor: pointer;
   }
   .sh-chip.confirming { outline: 2px solid var(--absent); outline-offset: -2px; }
+  /* 길게 눌러 순서 바꾸기: 끌고 있는 칩은 살짝 떠 보이고, 놓일 자리 줄을 보여 준다. */
+  .sh-chip.sh-dragging {
+    position: relative;
+    z-index: 50;
+    transform: scale(1.03);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    transition: none;
+  }
+  .sh-chip.sh-drop-before { box-shadow: inset 0 3px 0 0 var(--accent); }
+  .sh-chip.sh-drop-after { box-shadow: inset 0 -3px 0 0 var(--accent); }
+  body.sh-dragging-active {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
   .sh-confirm { display: inline-flex; align-items: center; gap: 3px; }
   .sh-confirm-row {
     flex: 1 0 100%;
@@ -1299,7 +1320,7 @@
         <button class="sh-flex-btn" id="shFlx2" onclick="setShFlex('2')">2부 확정</button>
       </div>
     </div>
-    <div class="hint"><b>1번: 탑승·하차(초록)</b> → <b>2번: 결석(빨강)</b> → <b>3번: 자차(노랑)</b> → <b>4번: 도보(청록)</b> → 5번: 해제<br>지난 날짜 기록도 지워지지 않고 그대로 남습니다(◀로 확인).<br>명단 오른쪽 <b>✕</b>를 누르면 같은 요일 명단에서 계속 빠집니다.</div>
+    <div class="hint"><b>1번: 탑승·하차(초록)</b> → <b>2번: 결석(빨강)</b> → <b>3번: 자차(노랑)</b> → <b>4번: 도보(청록)</b> → 5번: 해제<br>지난 날짜 기록도 지워지지 않고 그대로 남습니다(◀로 확인).<br>명단 오른쪽 <b>✕</b>를 누르면 같은 요일 명단에서 계속 빠집니다.<br>이름 칩을 <b>길게 눌러 위아래로 끌면</b> 순서가 바뀌고 매주 그 순서로 보입니다.</div>
     <div id="shStopsContainer"></div>
   </section>
 
@@ -1364,8 +1385,8 @@
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
-<script src="firebase-config.js?v=1.0.13"></script>
-<script src="store.js?v=1.0.13"></script>
+<script src="firebase-config.js?v=1.0.14"></script>
+<script src="store.js?v=1.0.14"></script>
 <script>
 var STUDENTS = [];        /* 로그인 뒤 attendance/roster 에서 채운다 */
 var SHUTTLE_ROUTES = {};  /* 로그인 뒤 attendance/roster/routes 에서 채운다 */
@@ -3584,6 +3605,27 @@ const SH_SESS_META = {
   3: { name: "3부", time: "7시 57분~" }
 };
 
+// --- 차량 칩 순서: sh:order:(요일):(부):(정류장):(pick|drop) = 이름 배열 JSON ---
+// 해당 요일·부·정류장·승차/하차마다 매주 유지되는 순서다. 보강 칩은 `mk:이름`으로 구분한다.
+function shOrderKey(dayKor, sess, stopIdx, type) {
+  return `sh:order:${dayKor}:${sess}:${stopIdx}:${type}`;
+}
+function getShOrder(dayKor, sess, stopIdx, type) {
+  try {
+    const v = JSON.parse(LS.getItem(shOrderKey(dayKor, sess, stopIdx, type)) || "[]");
+    return Array.isArray(v) ? v.filter(x => typeof x === "string") : [];
+  } catch { return []; }
+}
+// chips: [{ id, el }] — 저장된 순서에 있는 칩을 그 순서대로 앞에 놓고, 새로 생긴 칩은 원래 순서대로 뒤에 붙인다.
+function applyShOrder(list, chips, order) {
+  if (!chips.length) return;
+  const pos = new Map();
+  order.forEach((id, i) => { if (!pos.has(id)) pos.set(id, i); });
+  const ranked = chips.map((c, i) => ({ c, i, pos: pos.has(c.id) ? pos.get(c.id) : Number.MAX_SAFE_INTEGER }));
+  ranked.sort((a, b) => (a.pos - b.pos) || (a.i - b.i));
+  ranked.forEach(x => list.appendChild(x.c.el));
+}
+
 // 한 부의 정류장 카드들을 만든다. 카드·칩·보강·고정·제외는 모두 이 부(sess) 기준으로 동작한다.
 function buildShuttleStops(sess, stops, dayKor, flx) {
   const wrap = document.createElement("div");
@@ -3610,6 +3652,10 @@ function buildShuttleStops(sess, stops, dayKor, flx) {
       col.innerHTML = `<div class="sh-col-label ${type}">${label}</div>`;
       const list = document.createElement("div");
       list.className = "sh-chips";
+      list.dataset.shSess = String(sess);
+      list.dataset.shIdx = String(idx);
+      list.dataset.shType = type;
+      const chips = [];
       let count = 0;
       (st[type] || []).forEach(item => {
         const isObj = typeof item === "object";
@@ -3621,6 +3667,7 @@ function buildShuttleStops(sess, stops, dayKor, flx) {
         const stVal = getShStatus(sess, idx, type, name);
         const pending = shRmPending === `${sess}:${idx}:${type}:${name}`;
         const btn = document.createElement("button");
+        btn.dataset.shId = name;
         btn.className = `sh-chip ${type}` + (itemFlex ? " flex" : "") + (stVal === "O" ? " boarded" : stVal === "W" ? " walk" : stVal === "K" ? " foot" : stVal === "A" ? " absent" : "") + (pending ? " confirming" : "");
         btn.onclick = () => cycleShStatus(sess, idx, type, name);
         let badge = "";
@@ -3635,7 +3682,7 @@ function buildShuttleStops(sess, stops, dayKor, flx) {
         } else {
           btn.innerHTML = `<span class="sh-chip-name">${name}</span><span class="sh-chip-right">${badge}<span class="sh-del" title="명단에서 빼기" onclick="askShRouteRemove(event, ${sess}, ${idx}, '${type}', '${name}')">✕</span></span>`;
         }
-        list.appendChild(btn);
+        chips.push({ id: name, el: btn });
       });
       // 같은 요일 계속 유지(고정)로 넣은 학생
       getShPerms(dayKor, sess, idx).forEach((p, pIdx) => {
@@ -3644,6 +3691,7 @@ function buildShuttleStops(sess, stops, dayKor, flx) {
         const stVal = getShStatus(sess, idx, type, p.name);
         const permPending = shPermRmPending === `${sess}:${idx}:${p.type}:${p.name}`;
         const btn = document.createElement("div");
+        btn.dataset.shId = p.name;
         btn.className = "sh-chip perm" + (stVal === "O" ? " boarded" : stVal === "W" ? " walk" : stVal === "K" ? " foot" : stVal === "A" ? " absent" : "") + (permPending ? " confirming" : "");
         btn.onclick = () => cycleShStatus(sess, idx, type, p.name);
         const badge = stVal === "O" ? `<span class="sh-badge ok">✓ ${type === "pick" ? "탑승" : "하차"}</span>`
@@ -3657,7 +3705,7 @@ function buildShuttleStops(sess, stops, dayKor, flx) {
         } else {
           btn.innerHTML = `<span>${p.name}</span><span class="sh-chip-right">${badge}<span class="makeup-del" title="고정 취소" onclick="askShPermRemove(event, ${sess}, ${idx}, ${pIdx})">✕</span></span>`;
         }
-        list.appendChild(btn);
+        chips.push({ id: p.name, el: btn });
       });
       makeups.forEach((mk, mIdx) => {
         if (mk.type !== type) return;
@@ -3665,6 +3713,7 @@ function buildShuttleStops(sess, stops, dayKor, flx) {
         const stVal = getShStatus(sess, idx, type, `mk:${mk.name}`);
         const mkPending = shMkRmPending === `${sess}:${idx}:${mk.type}:${mk.name}`;
         const btn = document.createElement("div");
+        btn.dataset.shId = `mk:${mk.name}`;
         btn.className = "sh-chip makeup" + (stVal === "O" ? " boarded" : stVal === "W" ? " walk" : stVal === "K" ? " foot" : stVal === "A" ? " absent" : "") + (mkPending ? " confirming" : "");
         btn.onclick = () => cycleShStatus(sess, idx, type, `mk:${mk.name}`);
         const badge = stVal === "O" ? `<span class="sh-badge ok">✓ ${type === "pick" ? "탑승" : "하차"}</span>` : stVal === "W" ? `<span class="sh-badge walk">자차</span>` : stVal === "K" ? `<span class="sh-badge foot">도보</span>` : stVal === "A" ? `<span class="sh-badge abs">결석</span>` : `<span class="sh-badge mk">보강</span>`;
@@ -3674,10 +3723,13 @@ function buildShuttleStops(sess, stops, dayKor, flx) {
         } else {
           btn.innerHTML = `<span>${mk.name}</span><span class="sh-chip-right">${badge}<span class="makeup-del" onclick="askShMakeupRemove(event, ${sess}, ${idx}, ${mIdx})">✕</span></span>`;
         }
-        list.appendChild(btn);
+        chips.push({ id: `mk:${mk.name}`, el: btn });
       });
       if (count === 0) {
         list.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:6px 2px;">없음</div>`;
+      } else {
+        // 저장된 순서(sh:order)가 있으면 그 순서로, 새로 생긴 칩은 뒤에 붙인다.
+        applyShOrder(list, chips, getShOrder(dayKor, sess, idx, type));
       }
       col.appendChild(list);
       cols.appendChild(col);
@@ -3744,6 +3796,145 @@ function renderShuttle() {
   });
 }
 
+// --- 차량 칩 길게 눌러(300ms) 위아래로 끌어 순서 바꾸기 (모바일 터치) ---
+// 짧게 탭하면 기존처럼 click → cycleShStatus. 300ms 안에 8px 넘게 움직이면 롱프레스를 취소해
+// 스크롤을 방해하지 않는다. 롱프레스가 발동하면 touchmove preventDefault 로 화면을 잠그고
+// 손가락을 따라 칩을 움직여, 같은 정류장·같은 승하차 안의 다른 위치에 놓으면 순서를 저장한다.
+const SH_LP_DELAY_MS = 300;
+const SH_LP_CANCEL_PX = 8;
+let shLpState = null;         // 누르는 중이거나 끌고 있는 칩 하나
+let shDragSuppressUntil = 0;  // 끌기를 마친 직후의 click(상태 변경)을 무시할 시각
+
+function shChipFromTouch(e) {
+  const t = e.target;
+  if (!t || !t.closest) return null;
+  const chip = t.closest(".sh-chip");
+  if (!chip || !chip.closest(".sh-chips")) return null;
+  return chip;
+}
+function shLpCleanupVisual(st) {
+  if (!st) return;
+  if (st.chip) {
+    st.chip.classList.remove("sh-dragging");
+    st.chip.style.transform = "";
+  }
+  if (st.list) st.list.querySelectorAll(".sh-drop-before,.sh-drop-after").forEach(el => el.classList.remove("sh-drop-before", "sh-drop-after"));
+  document.body.classList.remove("sh-dragging-active");
+}
+function shLpAbort() {
+  const st = shLpState;
+  if (!st) return;
+  if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+  if (st.active) {
+    shLpCleanupVisual(st);
+    shDragSuppressUntil = Date.now() + 400;
+  }
+  shLpState = null;
+}
+function shLpActivate(st) {
+  st.timer = null;
+  if (shLpState !== st) return;
+  if (!st.chip.isConnected) { shLpState = null; return; }
+  st.active = true;
+  st.from = Array.from(st.list.querySelectorAll(".sh-chip")).indexOf(st.chip);
+  st.ins = st.from;
+  st.chip.classList.add("sh-dragging");
+  document.body.classList.add("sh-dragging-active");
+  try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) {}
+}
+function shLpMove(y) {
+  const st = shLpState;
+  if (!st || !st.active) return;
+  st.chip.style.transform = `translateY(${y - st.startY}px) scale(1.03)`;
+  const others = Array.from(st.list.querySelectorAll(".sh-chip")).filter(c => c !== st.chip);
+  st.list.querySelectorAll(".sh-drop-before,.sh-drop-after").forEach(el => el.classList.remove("sh-drop-before", "sh-drop-after"));
+  let ins = 0;
+  for (const c of others) {
+    const r = c.getBoundingClientRect();
+    if (y > r.top + r.height / 2) ins++;
+    else break;
+  }
+  st.ins = ins;
+  if (others.length) {
+    if (ins < others.length) others[ins].classList.add("sh-drop-before");
+    else others[others.length - 1].classList.add("sh-drop-after");
+  }
+}
+function shStopsTouchStart(e) {
+  if (shLpState) shLpAbort();      // 두 번째 손가락 등 — 이전 동작 정리
+  if (e.touches.length !== 1) return;
+  const chip = shChipFromTouch(e);
+  if (!chip) return;
+  const list = chip.closest(".sh-chips");
+  if (!list || !list.dataset.shSess) return;
+  const t = e.touches[0];
+  const st = {
+    chip, list,
+    sess: Number(list.dataset.shSess),
+    idx: Number(list.dataset.shIdx),
+    type: list.dataset.shType,
+    id: chip.dataset.shId || "",
+    startX: t.clientX, startY: t.clientY,
+    active: false, timer: null, from: 0, ins: 0
+  };
+  shLpState = st;
+  st.timer = setTimeout(() => shLpActivate(st), SH_LP_DELAY_MS);
+}
+function shStopsTouchMove(e) {
+  const st = shLpState;
+  if (!st || !e.touches.length) return;
+  const t = e.touches[0];
+  if (!st.active) {
+    // 300ms 안에 8px 넘게 움직이면 세로 스크롤로 보고 롱프레스를 바로 취소한다.
+    if (Math.abs(t.clientX - st.startX) > SH_LP_CANCEL_PX || Math.abs(t.clientY - st.startY) > SH_LP_CANCEL_PX) shLpAbort();
+    return;
+  }
+  if (e.cancelable) e.preventDefault();   // 끌고 있는 동안 화면 스크롤 잠금
+  shLpMove(t.clientY);
+}
+function shStopsTouchEnd() {
+  const st = shLpState;
+  if (!st) return;
+  if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+  if (!st.active) { shLpState = null; return; }   // 짧은 탭 — 기존 click 이 상태를 바꾼다
+  const from = st.from, to = st.ins;
+  const draggedId = st.id || st.chip.dataset.shId;
+  const ids = Array.from(st.list.querySelectorAll(".sh-chip")).map(c => c.dataset.shId || "");
+  shLpCleanupVisual(st);
+  shLpState = null;
+  shDragSuppressUntil = Date.now() + 400;
+  if (!draggedId || to === from) return;
+  const cur = ids.filter(id => id !== draggedId);
+  cur.splice(Math.max(0, Math.min(to, cur.length)), 0, draggedId);
+  LS.setItem(shOrderKey(getDayKor(currentDate), st.sess, st.idx, st.type), JSON.stringify(cur));
+  renderShuttle();
+  saveUiScroll();
+}
+function shStopsTouchCancel() {
+  const st = shLpState;
+  if (!st) return;
+  if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+  if (st.active) {
+    shLpCleanupVisual(st);
+    shDragSuppressUntil = Date.now() + 400;
+  }
+  shLpState = null;
+}
+(function initShChipDrag() {
+  const box = document.getElementById("shStopsContainer");
+  if (!box) return;
+  box.addEventListener("touchstart", shStopsTouchStart, { passive: true });
+  box.addEventListener("touchmove", shStopsTouchMove, { passive: false });
+  box.addEventListener("touchend", shStopsTouchEnd, { passive: true });
+  box.addEventListener("touchcancel", shStopsTouchCancel, { passive: true });
+  // 안드로이드 크롬·iOS 의 길게 누르기 메뉴 방지
+  box.addEventListener("contextmenu", function (e) { if (shChipFromTouch(e)) e.preventDefault(); });
+  // 길게 눌러 끌기를 마친 직후 브라우저가 보내는 click(상태 변경)은 무시한다.
+  document.addEventListener("click", function (e) {
+    if (Date.now() < shDragSuppressUntil) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+})();
+
 // 스크롤 이벤트는 window 로 올라가지 않으므로(버블링 없음) capture 로 받아
 // .app 컨테이너·중첩 가로 스크롤 어느 쪽에서 나도 저장 예약이 걸리게 한다.
 document.addEventListener("scroll", scheduleSaveUiScroll, { passive: true, capture: true });
@@ -3770,6 +3961,6 @@ switchTab("shuttle");
 }
 window.boot = boot;
 </script>
-<script src="app-boot.js?v=1.0.13"></script>
+<script src="app-boot.js?v=1.0.14"></script>
 </body>
 </html>

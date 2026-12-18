@@ -22,4 +22,4 @@ window.ALLOWED_EMAILS = ["tjtechminton@gmail.com"];
    예) "https://script.google.com/macros/s/AKfycb.../exec" */
 window.APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyO9R80jV4nFcAHuODrtm3_8oxX0TUD5xcfUlEZyCsNVjLVE0EDNFr5btdDHDhvlQaw/exec";
 
-window.APP_VERSION = "1.0.13 (2026-12-18)";
+window.APP_VERSION = "1.0.14 (2026-12-18)";

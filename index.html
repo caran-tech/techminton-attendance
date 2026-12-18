@@ -1572,11 +1572,11 @@
       <button class="icon-btn" onclick="closeMakeupModal()">✕</button>
     </div>
     <div class="sh-mode-toggle tri">
-      <button class="sh-mode-btn on" id="attModeMove" onclick="setAttMkMode('move')">오늘만 이동</button>
-      <button class="sh-mode-btn" id="attModeAdd" onclick="setAttMkMode('add')">추가 수업</button>
+      <button class="sh-mode-btn on" id="attModeAdd" onclick="setAttMkMode('add')">추가 수업</button>
+      <button class="sh-mode-btn" id="attModeMove" onclick="setAttMkMode('move')">오늘만 이동</button>
       <button class="sh-mode-btn" id="attModePerm" onclick="setAttMkMode('perm')">고정 이동</button>
     </div>
-    <div class="sh-mode-note" id="attModeNote">이 날짜 하루만 원래 부 명단에서 뺍니다. 다음 주 같은 요일은 원래 부 그대로입니다.</div>
+    <div class="sh-mode-note" id="attModeNote">원래 부 명단은 그대로 두고 이 부에도 추가합니다. 부마다 따로 출석·결석을 체크합니다.</div>
     <input class="modal-search" id="makeupSearch" type="text" placeholder="학생 이름 검색..." oninput="renderMakeupList()" />
     <div class="modal-list" id="makeupList"></div>
   </div>
@@ -1585,8 +1585,8 @@
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
-<script src="firebase-config.js?v=1.0.17"></script>
-<script src="store.js?v=1.0.17"></script>
+<script src="firebase-config.js?v=1.0.18"></script>
+<script src="store.js?v=1.0.18"></script>
 <script>
 var STUDENTS = [];        /* 로그인 뒤 attendance/roster 에서 채운다 */
 var SHUTTLE_ROUTES = {};  /* 로그인 뒤 attendance/roster/routes 에서 채운다 */
@@ -1752,7 +1752,7 @@ function removeMakeupSession(dateStr, id, sessKey) {
 }
 
 let modalSessKey = "";
-let attMkMode = "move"; // "move" = 오늘만 이동, "add" = 추가 수업, "perm" = 고정 이동
+let attMkMode = "add"; // "add" = 추가 수업(기본), "move" = 오늘만 이동, "perm" = 고정 이동
 let attDelPending = "";
 let attMovePending = "";
 
@@ -1847,7 +1847,7 @@ function openMakeupModal(sessKey, sessLabel) {
   modalSessKey = sessKey;
   document.getElementById("makeupModalTitle").textContent = `보강 추가 · ${sessLabel}`;
   document.getElementById("makeupSearch").value = "";
-  attMkMode = "move";
+  attMkMode = "add";
   setAttMkMode(attMkMode);
   renderMakeupList();
   document.getElementById("makeupModal").classList.add("open");
@@ -4744,6 +4744,6 @@ switchTab("shuttle");
 }
 window.boot = boot;
 </script>
-<script src="app-boot.js?v=1.0.17"></script>
+<script src="app-boot.js?v=1.0.18"></script>
 </body>
 </html>

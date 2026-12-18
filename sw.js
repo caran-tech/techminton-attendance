@@ -7,16 +7,16 @@
  *  · Firebase(다른 도메인) 요청·로그인 리다이렉트는 절대 건드리지 않는다(same-origin GET 만 처리).
  *  · 범위는 이 폴더(/techminton-attendance/) 안으로 한정된다 — 리그 앱(/)의 sw.js 와 겹치지 않는다.
  */
-const VERSION = "tm-att-v9";   // 2026-12-18 Apps Script 시트 직통 연결 (v1.0.8)
+const VERSION = "tm-att-v10";  // 2026-12-18 매천센트럴파크 정류장 이름 통일 매칭 (v1.0.9)
 const SHELL = [
   "./",
   "./index.html",
   "./firebase-config.js",
-  "./firebase-config.js?v=1.0.8",
+  "./firebase-config.js?v=1.0.9",
   "./store.js",
-  "./store.js?v=1.0.8",
+  "./store.js?v=1.0.9",
   "./app-boot.js",
-  "./app-boot.js?v=1.0.8",
+  "./app-boot.js?v=1.0.9",
   "./manifest.webmanifest",
   "./favicon.svg?v=107",
   "./favicon-32.png?v=107",

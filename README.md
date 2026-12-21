@@ -10,6 +10,7 @@
   · 원생 명단·차량 노선 `attendance/roster` — **코드에 이름을 넣지 않습니다**(공개 저장소이므로)
   · 날짜별 출결 `attendance/days/<YYYY-MM-DD>/…`, 요일 고정 이동 `attendance/perm`, 변경 이력 `attendance/log/timeline`
 - 시트 반영: `📤 시트 보내기` → Apps Script 웹앱(`APPS_SCRIPT_URL`)이 구글 시트에 직접 씀
+- 자동 시트 반영(v1.0.22): 출석·결석·보강 등이 바뀌면 4초 디바운스 뒤 마지막 상태만 자동 전송(날짜 변경·화면 이탈 시 즉시). 상태는 `sheetInfo` 에 `자동 전송 중…` / `18:10 자동 반영됨` 으로 보인다.
 
 ## 파일
 
@@ -38,6 +39,12 @@
 - 파일을 고치면 `index.html` 의 `?v=` 값과 `sw.js` 의 `VERSION`·`SHELL` 을 함께 올려야 아이폰이 새 파일을 바로 받습니다.
 - 홈 화면 앱에서 팝업도 막히면 `manifest.webmanifest` 의 `display` 를 `standalone` → `browser` 로 바꾸는 대안이 있습니다(앱처럼 안 보이고 사파리 주소창이 보임).
   더 근본적인 해결은 `authDomain` 을 같은 도메인으로 두는 것입니다(커스텀 도메인 필요).
+
+### 자동 시트 전송·보강 카드 (2026-12-21, v1.0.22)
+
+- `att:*`·`makeup:*` 값이 실제로 바뀌면 `app-boot.js` 가 `LS.setItem/removeItem` 을 가로채 4초 디바운스를 건다. 연타 중간 상태는 나가지 않고 마지막 상태만 `attSheetPayload(날짜)` 로 보낸다. 차량 운행에서 결석·보강이 출석부로 연동되는 변경도 같은 경로다.
+- `setCurrentDate`·`shiftDate`·`goToday` 로 날짜가 바뀌거나 `pagehide`·`visibilitychange(hidden)` 때 대기 중인 전송이 있으면 기다리지 않고 그 날짜 payload 로 즉시 보낸다.
+- `+ 보강`(추가 수업·오늘만 이동)은 자동으로 `✓ 출석`을 찍지 않고 `미체크`로 들어간다. 미체크 보강 카드는 `.stu-card.mk-wait`(연한 하늘색)으로 구분한다.
 
 ### 기기별 전체화면 (2026-12-21 수정, v1.0.21)
 

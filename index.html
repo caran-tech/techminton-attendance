@@ -394,6 +394,17 @@
     background: var(--absent-bg);
     border-color: var(--absent-border);
   }
+  /* 미체크 보강(+보강) 카드: 연한 하늘/청록 배경·테두리로 구분 (v1.0.22)
+     출석 초록(--primary-bg)·결석 빨강(--absent-bg)과 헷갈리지 않는 색. 체크하면 present/absent 색으로 바뀐다. */
+  .stu-card.mk-wait {
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+  }
+  .stu-card.mk-wait .stu-name { color: #075985; }
+  @media (prefers-color-scheme: dark) {
+    .stu-card.mk-wait { background: #0c2a3d; border-color: #38bdf8; }
+    .stu-card.mk-wait .stu-name { color: #7dd3fc; }
+  }
   /* 이름과 상태 뱃지가 카드 폭을 넘으면 이름은 줄이지 않고 뱃지가 다음 줄로 내려간다. */
   .stu-top {
     display: flex;
@@ -1677,8 +1688,8 @@
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
-<script src="firebase-config.js?v=1.0.21"></script>
-<script src="store.js?v=1.0.21"></script>
+<script src="firebase-config.js?v=1.0.22"></script>
+<script src="store.js?v=1.0.22"></script>
 <script>
 var STUDENTS = [];        /* 로그인 뒤 attendance/roster 에서 채운다 */
 var SHUTTLE_ROUTES = {};  /* 로그인 뒤 attendance/roster/routes 에서 채운다 */
@@ -2084,7 +2095,7 @@ function addMakeup(id, sessKey) {
       LS.removeItem(attDayMoveKey(currentDate, id));
       LS.setItem(attDayAddKey(currentDate, id), "1");
     }
-    setSessStatus(currentDate, id, sessKey, "P");
+    // v1.0.22: + 보강으로 추가하면 자동 출석처리하지 않고 '미체크'로 둔다(목록에서 눌러 체크).
     const shNote = linkAttMakeupToShuttle(id, sessKey);
     const fromTxt = (home && home !== sessKey) ? sessLabelOf(home).split(" · ")[0] + " → " : "";
     logTimelineNow({
@@ -2381,6 +2392,7 @@ function setCurrentDate(dateStr) {
   attMovePending = "";
   flushAllPendingLogs();
   shRouteAbortIfPending();
+  if (dateStr !== currentDate && window.attSheetAutoFlush) { try { window.attSheetAutoFlush("date"); } catch (e) {} }
   currentDate = dateStr;
   syncDatePickers();
   if (activeTab === "shuttle") renderShuttle();
@@ -2396,7 +2408,9 @@ function shiftDate(delta) {
   shRouteAbortIfPending();
   const [y, m, d] = currentDate.split("-").map(Number);
   const dt = new Date(y, m - 1, d + delta);
-  currentDate = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;
+  const nextDate = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;
+  if (nextDate !== currentDate && window.attSheetAutoFlush) { try { window.attSheetAutoFlush("date"); } catch (e) {} }
+  currentDate = nextDate;
   syncDatePickers();
   if (activeTab === "shuttle") renderShuttle();
   else renderToday();
@@ -2409,6 +2423,7 @@ function goToday() {
   attMovePending = "";
   flushAllPendingLogs();
   shRouteAbortIfPending();
+  if (currentDate !== getTodayStr() && window.attSheetAutoFlush) { try { window.attSheetAutoFlush("date"); } catch (e) {} }
   currentDate = getTodayStr();
   syncDatePickers();
   if (activeTab === "shuttle") renderShuttle();
@@ -2543,7 +2558,8 @@ function renderToday() {
         const future = isFutureRegularRow(s, kind);
         const st = future ? "" : getSessStatus(currentDate, s.id, sess.key);
         const btn = document.createElement("button");
-        btn.className = "stu-card" + (future ? " future-start" : (st === "P" ? " present" : st === "A" ? " absent" : ""));
+        const mkWait = !future && kind === "mk" && st === "";   // 미체크 보강 카드 색 구분(v1.0.22)
+        btn.className = "stu-card" + (future ? " future-start" : (st === "P" ? " present" : st === "A" ? " absent" : (mkWait ? " mk-wait" : "")));
         btn.onclick = future ? () => showFutureStartToast(s) : () => cycleStatus(s.id, sess.key);
         const statusText = future ? "" : st === "P" ? "✓ 출석" : st === "A" ? "✕ 결석" : "미체크";
         const statusHtml = statusText ? `<span class="stu-badge">${statusText}</span>` : "";
@@ -4967,6 +4983,6 @@ switchTab("shuttle");
 }
 window.boot = boot;
 </script>
-<script src="app-boot.js?v=1.0.21"></script>
+<script src="app-boot.js?v=1.0.22"></script>
 </body>
 </html>

@@ -16,6 +16,7 @@
   var gate = $("gate"), gateBtn = $("gateBtn"), gateMsg = $("gateMsg"), gateSmall = $("gateSmall");
   var appEl = $("app"), netbar = $("netbar"), toastEl = $("toast");
   var appReady = false;
+  var autoSheetArmed = false;      // boot() 가 끝난 뒤에만 자동 시트 전송을 건다(v1.0.22)
   var toastTimer = null;
   var auth = null, db = null;
 
@@ -179,6 +180,7 @@
       appReady = false;
       return;
     }
+    autoSheetArmed = true;                             // 첫 화면 준비 후부터 변경을 자동 전송으로 모은다
     refreshFootStatus();
   }
 
@@ -449,10 +451,13 @@
   function getIdToken(force) {
     var u = auth.currentUser;
     if (!u) return Promise.reject(new Error("로그인이 필요합니다"));
-    return u.getIdToken(!!force);
+    return u.getIdToken(!!force).then(function (token) {
+      if (token) lastSheetToken = token;
+      return token;
+    });
   }
 
-  function postSheet(url, payload, force, noCors) {
+  function postSheet(url, payload, force, noCors, keepalive) {
     return getIdToken(force).then(function (token) {
       var body = Object.assign({}, payload, { action: "sync", idToken: token });
       var opt = {
@@ -461,15 +466,27 @@
         body: JSON.stringify(body)
       };
       if (noCors) opt.mode = "no-cors";
+      if (keepalive) opt.keepalive = true;           // 화면을 떠나는 중에도 요청이 끊기지 않게
       return fetch(url, opt).then(function (r) {
         if (noCors) return { ok: null, nocors: true };
         return r.json().catch(function () { return { ok: false, code: "bad_json", message: "시트 서버 응답을 읽지 못했습니다" }; })
           .then(function (res) {
-            if (res && res.code === "auth" && !force) return postSheet(url, payload, true, false);
+            if (res && res.code === "auth" && !force) return postSheet(url, payload, true, noCors, keepalive);
             return res;
           });
       });
     });
+  }
+
+  // 시트 반영 성공 시 오늘 출석 스냅숏을 리그·대회 앱용으로 올린다(수동·자동 공통).
+  function applyLeagueToday(res) {
+    if (res && res.date === todayStr() && Array.isArray(res.present)) {
+      db.ref("league_state/techminton_league_today_att").set({
+        date: res.date,
+        updatedAt: new Date().toISOString(),
+        present: res.present
+      }).catch(function () {});
+    }
   }
 
   window.sendToSheet = function (e) {
@@ -480,6 +497,9 @@
       toast("시트 직통 연동이 아직 설정되지 않았습니다. Apps Script 배포 주소를 firebase-config.js 의 APPS_SCRIPT_URL 에 넣으면 이 버튼이 바로 동작합니다.", true);
       return;
     }
+    // 수동으로 보내면 대기 중인 자동 전송은 취소한다(같은 날짜 값을 바로 보내므로).
+    if (autoSheetTimer) { clearTimeout(autoSheetTimer); autoSheetTimer = null; }
+    autoSheetDate = "";
     var dateStr = (typeof currentDate !== "undefined") ? currentDate : todayStr();
     var payload;
     try {
@@ -512,13 +532,7 @@
         var now = new Date();
         if (info) info.textContent = pad(now.getHours()) + ":" + pad(now.getMinutes()) + " " + msg;
         toast(msg, false);
-        if (res.date === todayStr() && Array.isArray(res.present)) {
-          db.ref("league_state/techminton_league_today_att").set({
-            date: res.date,
-            updatedAt: new Date().toISOString(),
-            present: res.present
-          }).catch(function () {});
-        }
+        applyLeagueToday(res);
       })
       .catch(function (err) {
         var text = (err && err.message) || String(err);
@@ -540,6 +554,127 @@
         if (btn) { btn.textContent = label; btn.classList.remove("busy"); }
       });
   };
+
+  /* ---------- 자동 시트 전송 (v1.0.22, 2026-12-21) ----------
+   * 출석·보강·차량↔출석 연동처럼 시트로 보낼 값(att:*, makeup:*)이 바뀌면
+   * 4초 디바운스 뒤 '마지막 상태'만 Apps Script 로 자동 전송한다.
+   *   · 연타(출석→결석→미체크) 중에는 타이머가 계속 밀려 중간 상태가 나가지 않는다
+   *   · 날짜를 바꾸거나(setCurrentDate·shiftDate·goToday) 화면을 떠날 때
+   *     (pagehide/visibilitychange) 대기 중인 전송이 있으면 그 날짜 payload 로 바로 보낸다
+   *   · 수동 📤 시트 보내기 버튼과 상태 문구(sheetInfo)는 그대로 둔다
+   */
+  var AUTO_SHEET_DELAY_MS = 4000;
+  var autoSheetTimer = null;
+  var autoSheetDate = "";        // 디바운스 대기 중인 전송의 날짜("" 이면 대기 없음)
+  var autoSheetSending = false;
+  var autoSheetAgain = "";       // 보내는 중에 새 변경/밀린 전송이 생기면 그 날짜
+  var lastSheetToken = "";       // pagehide 순간에 바로 보낼 때 쓰는 마지막 ID 토큰
+
+  function sheetUrl() { return String(window.APPS_SCRIPT_URL || "").trim(); }
+  function autoSheetRelevantKey(k) {
+    k = String(k || "");
+    return k.indexOf("att:") === 0 || k.indexOf("makeup:") === 0;
+  }
+  function autoSheetTimeHM() {
+    var d = new Date();
+    return pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+  function autoSheetSchedule() {
+    if (!appReady || !autoSheetArmed || !sheetUrl()) return;
+    autoSheetDate = (typeof currentDate !== "undefined") ? currentDate : todayStr();
+    if (autoSheetTimer) clearTimeout(autoSheetTimer);
+    var info = $("sheetInfo");
+    if (info && !autoSheetSending) info.textContent = "자동 전송 중…";
+    autoSheetTimer = setTimeout(function () {
+      autoSheetTimer = null;
+      var d = autoSheetDate;
+      autoSheetDate = "";
+      if (!d) return;
+      if (autoSheetSending) { autoSheetAgain = d; return; }
+      autoSheetSend(d, false);
+    }, AUTO_SHEET_DELAY_MS);
+  }
+  // 대기 중인 자동 전송을 기다리지 않고 바로 보낸다(날짜 변경·화면 이탈).
+  function autoSheetFlush(reason) {
+    if (!autoSheetDate && !autoSheetTimer) return;
+    if (autoSheetTimer) { clearTimeout(autoSheetTimer); autoSheetTimer = null; }
+    var d = autoSheetDate || ((typeof currentDate !== "undefined") ? currentDate : todayStr());
+    autoSheetDate = "";
+    if (autoSheetSending) { autoSheetAgain = d; return; }
+    if (!autoSheetArmed || !sheetUrl()) return;
+    autoSheetSend(d, reason === "unload");
+  }
+  window.attSheetAutoFlush = autoSheetFlush;
+
+  function autoSheetSend(dateStr, unload) {
+    var url = sheetUrl();
+    if (!url) return;
+    var info = $("sheetInfo");
+    var payload;
+    try { payload = window.attSheetPayload(dateStr); } catch (err) { return; }
+    if (!payload.roster.length) return;
+    autoSheetSending = true;
+    if (info) info.textContent = "자동 전송 중…";
+    // 화면을 떠나는 중(unload)이면서 마지막 토큰이 있으면 즉시 keepalive 요청으로 보낸다.
+    var sendPromise;
+    if (unload && lastSheetToken) {
+      sendPromise = fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(Object.assign({}, payload, { action: "sync", idToken: lastSheetToken })),
+        keepalive: true
+      }).then(function (r) { return r.json().catch(function () { return { ok: null, nocors: true }; }); });
+    } else {
+      sendPromise = postSheet(url, payload, false, false, !!unload);
+    }
+    sendPromise
+      .then(function (res) {
+        if (!res || res.nocors) {
+          if (info) info.textContent = autoSheetTimeHM() + " 자동 전송됨 · 결과 확인 불가";
+          return;
+        }
+        if (res.ok !== true) throw new Error(res.message || "시트가 요청을 거절했습니다");
+        if (info) info.textContent = autoSheetTimeHM() + " 자동 반영됨 · " + (res.changed | 0) + "칸";
+        applyLeagueToday(res);
+      })
+      .catch(function (err) {
+        var text = (err && err.message) || String(err);
+        if (info) info.textContent = "자동 반영 실패 · 📤 눌러 다시 보내기";
+        toast("시트 자동 반영에 실패했습니다: " + text, true);
+      })
+      .then(function () {
+        autoSheetSending = false;
+        if (autoSheetAgain) {
+          var next = autoSheetAgain;
+          autoSheetAgain = "";
+          autoSheetSend(next, false);
+        }
+      });
+  }
+
+  // LS 쓰기 가로채기 — 시트 payload 에 들어가는 키(att:*, makeup:*)가 실제로 바뀔 때만 자동 전송을 건다.
+  // 차량 운행에서 결석/보강 연동으로 setSessStatus·setMakeupSessions 를 부를 때도 이 경로를 지난다.
+  (function hookAutoSheetWrites() {
+    var ls = window.LS;
+    if (!ls || !ls.setItem || !ls.removeItem) return;
+    var origSet = ls.setItem, origRemove = ls.removeItem;
+    ls.setItem = function (k, v) {
+      var before = ls.getItem(k);
+      origSet.call(ls, k, v);
+      if (ls.getItem(k) !== before && autoSheetRelevantKey(k)) autoSheetSchedule();
+    };
+    ls.removeItem = function (k) {
+      var before = ls.getItem(k);
+      origRemove.call(ls, k);
+      if (before !== null && ls.getItem(k) === null && autoSheetRelevantKey(k)) autoSheetSchedule();
+    };
+  })();
+
+  // 화면을 떠날 때 대기 중인 자동 전송을 그 날짜 payload 로 바로 보낸다.
+  window.addEventListener("pagehide", function () { autoSheetFlush("unload"); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") autoSheetFlush("hidden");
+  });
 
   window.copyMonthCsv = function (e) {
     if (e && e.preventDefault) e.preventDefault();

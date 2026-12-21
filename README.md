@@ -11,6 +11,7 @@
   · 날짜별 출결 `attendance/days/<YYYY-MM-DD>/…`, 요일 고정 이동 `attendance/perm`, 변경 이력 `attendance/log/timeline`
 - 시트 반영: `📤 시트 보내기` → Apps Script 웹앱(`APPS_SCRIPT_URL`)이 구글 시트에 직접 씀
 - 자동 시트 반영(v1.0.22): 출석·결석·보강 등이 바뀌면 4초 디바운스 뒤 마지막 상태만 자동 전송(날짜 변경·화면 이탈 시 즉시). 상태는 `sheetInfo` 에 `자동 전송 중…` / `18:10 자동 반영됨` 으로 보인다.
+- 아이폰 주소창 접힘·가로모드(v1.0.23): 스크롤을 `.app` 내부가 아니라 `window(body)`가 맡아 아이폰 사파리 가로모드에서 스크롤 시 위쪽 주소창이 자동으로 접힌다. 가로모드(세로 ≤520px)에서는 헤더 sticky 해제·상단 슬림화.
 
 ## 파일
 
@@ -45,6 +46,13 @@
 - `att:*`·`makeup:*` 값이 실제로 바뀌면 `app-boot.js` 가 `LS.setItem/removeItem` 을 가로채 4초 디바운스를 건다. 연타 중간 상태는 나가지 않고 마지막 상태만 `attSheetPayload(날짜)` 로 보낸다. 차량 운행에서 결석·보강이 출석부로 연동되는 변경도 같은 경로다.
 - `setCurrentDate`·`shiftDate`·`goToday` 로 날짜가 바뀌거나 `pagehide`·`visibilitychange(hidden)` 때 대기 중인 전송이 있으면 기다리지 않고 그 날짜 payload 로 즉시 보낸다.
 - `+ 보강`(추가 수업·오늘만 이동)은 자동으로 `✓ 출석`을 찍지 않고 `미체크`로 들어간다. 미체크 보강 카드는 `.stu-card.mk-wait`(연한 하늘색)으로 구분한다.
+
+### iOS 주소창 접힘(body 스크롤) · 가로모드 슬림화 (2026-12-21, v1.0.23)
+
+- `html`·`body` 의 `height:100%; overflow:hidden` 제약을 풀고(`min-height:100%; height:auto; overflow-x: clip`), `.app` 은 `min-height:100dvh; overflow-y:visible` 로 두어 세로 스크롤을 **window**가 맡는다. iOS Safari 는 window 스크롤에서만 주소창을 자동으로 접는다.
+- 스크롤 위치 저장·복원(`getScrollTop`·`setScrollTop`·`getScrollMaxTop`)은 `window.scrollY` / `window.scrollTo` / `document.scrollingElement` 기준으로 바뀌었다.
+- 모달(`.modal-backdrop.open`)이 열려 있는 동안에는 `html.modal-open` 으로 배경 스크롤을 잠근다(`syncModalScrollLock`).
+- `@media (orientation: landscape) and (max-height: 520px)`: 헤더를 `position: static` 으로 풀어 스크롤 시 위로 함께 올라가게 하고, 여백·폰트·부 배너(`.sh-sess-head`)·정류장 카드 간격을 슬림하게 줄여 카드가 넓게 보이게 했다. 데스크톱·세로모드에는 영향 없음.
 
 ### 기기별 전체화면 (2026-12-21 수정, v1.0.21)
 

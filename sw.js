@@ -7,16 +7,16 @@
  *  · Firebase(다른 도메인) 요청·로그인 리다이렉트는 절대 건드리지 않는다(same-origin GET 만 처리).
  *  · 범위는 이 폴더(/techminton-attendance/) 안으로 한정된다 — 리그 앱(/)의 sw.js 와 겹치지 않는다.
  */
-const VERSION = "tm-att-v23";  // 2026-12-21 자동 시트 전송(4초 디바운스·날짜 변경/이탈 시 즉시) + +보강 미체크·연한 하늘색 카드 (v1.0.22)
+const VERSION = "tm-att-v24";  // 2026-12-21 iOS 주소창 접힘(body 스크롤 전환) + 가로모드 상단 슬림화 (v1.0.23)
 const SHELL = [
   "./",
   "./index.html",
   "./firebase-config.js",
-  "./firebase-config.js?v=1.0.22",
+  "./firebase-config.js?v=1.0.23",
   "./store.js",
-  "./store.js?v=1.0.22",
+  "./store.js?v=1.0.23",
   "./app-boot.js",
-  "./app-boot.js?v=1.0.22",
+  "./app-boot.js?v=1.0.23",
   "./manifest.webmanifest",
   "./manifest-ios.webmanifest",
   "./favicon.svg?v=107",

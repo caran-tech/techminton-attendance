@@ -7,17 +7,18 @@
  *  · Firebase(다른 도메인) 요청·로그인 리다이렉트는 절대 건드리지 않는다(same-origin GET 만 처리).
  *  · 범위는 이 폴더(/techminton-attendance/) 안으로 한정된다 — 리그 앱(/)의 sw.js 와 겹치지 않는다.
  */
-const VERSION = "tm-att-v21";  // 2026-12-18 시작 예정 원생을 오늘 출석·차량 명단에 주황색 'MM/DD 예정' 뱃지로 표시(통계·시트 제외, 체크 방지) (v1.0.20)
+const VERSION = "tm-att-v22";  // 2026-12-21 기기별 전체화면 분리(안드로이드 standalone·가로 허용 / iOS는 browser manifest) + 차량 운행 '설명보기' 모달 (v1.0.21)
 const SHELL = [
   "./",
   "./index.html",
   "./firebase-config.js",
-  "./firebase-config.js?v=1.0.20",
+  "./firebase-config.js?v=1.0.21",
   "./store.js",
-  "./store.js?v=1.0.20",
+  "./store.js?v=1.0.21",
   "./app-boot.js",
-  "./app-boot.js?v=1.0.20",
+  "./app-boot.js?v=1.0.21",
   "./manifest.webmanifest",
+  "./manifest-ios.webmanifest",
   "./favicon.svg?v=107",
   "./favicon-32.png?v=107",
   "./apple-touch-icon.png?v=107",

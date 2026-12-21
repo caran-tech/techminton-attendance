@@ -20,6 +20,7 @@
 | `app-boot.js` | 구글 로그인 게이트, 원생 명단 로드, 부팅, 시트 보내기 |
 | `firebase-config.js` | Firebase 설정 · 허용 계정 목록 · **Apps Script URL** |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png` | 홈 화면 추가(PWA) · 오프라인 캐시 |
+| `manifest-ios.webmanifest` | 아이폰·아이패드 전용 manifest(`display: browser`) — iOS 전체화면 앱은 구글 로그인이 막혀서(2026-12-18) 사파리로 열리게 함 |
 | `database.rules.json` | Firebase 보안 규칙(콘솔에 그대로 붙여 넣는 용도) |
 | `vendor/` | Firebase JS SDK 10.12.2 (compat) 사본 — CDN 이 막혀도 뜨게 |
 
@@ -37,6 +38,13 @@
 - 파일을 고치면 `index.html` 의 `?v=` 값과 `sw.js` 의 `VERSION`·`SHELL` 을 함께 올려야 아이폰이 새 파일을 바로 받습니다.
 - 홈 화면 앱에서 팝업도 막히면 `manifest.webmanifest` 의 `display` 를 `standalone` → `browser` 로 바꾸는 대안이 있습니다(앱처럼 안 보이고 사파리 주소창이 보임).
   더 근본적인 해결은 `authDomain` 을 같은 도메인으로 두는 것입니다(커스텀 도메인 필요).
+
+### 기기별 전체화면 (2026-12-21 수정, v1.0.21)
+
+- **안드로이드(갤럭시 크롬·삼성 인터넷)·데스크톱** → `manifest.webmanifest` (`display: standalone`, `orientation` 없음 → 세로·가로 모두 주소창 없는 전체화면). `index.html` 이 iOS 가 아닌 기기에서만 `<meta name="mobile-web-app-capable" content="yes">` 를 추가합니다.
+- **아이폰·아이패드** → `index.html` <head> 의 첫 스크립트가 `<link rel="manifest">` 를 `manifest-ios.webmanifest` (`display: browser`) 로 교체합니다. iOS 홈 화면 앱(standalone)에서는 구글 로그인이 무한 반복되므로(2026-12-18 v1.0.3·v1.0.4 실기기 확인) iOS 는 사파리로 열리게 둡니다.
+- `apple-mobile-web-app-capable` 메타는 **넣지 않습니다**(iOS 전체화면 강제 방지).
+- 아이폰은 설정이 바뀌면 기존 홈 화면 아이콘을 지우고 사파리에서 다시 `홈 화면에 추가` 해야 반영됩니다. 갤럭시는 크롬을 완전히 닫고 다시 열면 새 manifest 로 갱신됩니다.
 
 ## 처음 한 번 설정 (사용자)
 

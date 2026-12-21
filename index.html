@@ -133,7 +133,8 @@
   .wrap {
     max-width: 1080px;
     margin: 0 auto;
-    padding: 14px 16px calc(28px + env(safe-area-inset-bottom));
+    /* 좌우 safe-area: 전체화면(가로)에서 카메라 홈·노치가 있는 기기에서 내용이 가리지 않게 */
+    padding: 14px calc(16px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
     min-width: 0;
   }
   /* 헤더 바탕이 화면 폭을 꽉 채우게(좌우 16px 여백은 안쪽 패딩으로) 한다. */

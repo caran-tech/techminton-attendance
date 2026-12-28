@@ -12,6 +12,7 @@
 - 시트 반영: `📤 시트 보내기` → Apps Script 웹앱(`APPS_SCRIPT_URL`)이 구글 시트에 직접 씀
 - 자동 시트 반영(v1.0.22): 출석·결석·보강 등이 바뀌면 4초 디바운스 뒤 마지막 상태만 자동 전송(날짜 변경·화면 이탈 시 즉시). 상태는 `sheetInfo` 에 `자동 전송 중…` / `18:10 자동 반영됨` 으로 보인다.
 - 아이폰 주소창 접힘·가로모드(v1.0.23): 스크롤을 `.app` 내부가 아니라 `window(body)`가 맡아 아이폰 사파리 가로모드에서 스크롤 시 위쪽 주소창이 자동으로 접힌다. 가로모드(세로 ≤520px)에서는 헤더 sticky 해제·상단 슬림화.
+- 유동 학생(flex) 출석부 연동·차량 직접 입력 보강(v1.0.24): 차량 상단 `1부/2부 확정`·`미정`과 유동 학생 승차 `O`가 오늘 출석부로 연동(`att:dayMove`+`makeup`, 오늘만 이동·`sh:autoFlex` 자동 플래그)되고, 차량 `직접 입력` 보강도 고유 학생이면 `sid`를 저장해 `linkAttMakeup`으로 출석부에 반영한다.
 
 ## 파일
 
@@ -53,6 +54,13 @@
 - 스크롤 위치 저장·복원(`getScrollTop`·`setScrollTop`·`getScrollMaxTop`)은 `window.scrollY` / `window.scrollTo` / `document.scrollingElement` 기준으로 바뀌었다.
 - 모달(`.modal-backdrop.open`)이 열려 있는 동안에는 `html.modal-open` 으로 배경 스크롤을 잠근다(`syncModalScrollLock`).
 - `@media (orientation: landscape) and (max-height: 520px)`: 헤더를 `position: static` 으로 풀어 스크롤 시 위로 함께 올라가게 하고, 여백·폰트·부 배너(`.sh-sess-head`)·정류장 카드 간격을 슬림하게 줄여 카드가 넓게 보이게 했다. 데스크톱·세로모드에는 영향 없음.
+
+### 유동 학생(flex) 출석부 연동 · 직접 입력 보강 (2026-12-28, v1.0.24)
+
+- 차량 상단 유동 바(`1부 확정`/`2부 확정`/`미정`)를 누르면 노선에 `flex` 표시가 있는 학생을 오늘 출석부에서도 그 부로 **오늘만 이동**한다(`att:dayMove` + `makeup`, 영구 이동 `att:permAdd`/`att:permDel` 미사용). 원래 부·`미정`으로 돌리면 자동으로 건 이동만 해제한다.
+- 유동 학생이 차량에서 승차 `O`로 체크되면 오늘 `sh:flex`가 미정이거나 다른 부일 때 그 부의 출석부에도 표시한다(원래 부와 다르면 오늘만 이동). 일반 고정 학생의 `O` 체크 동작은 그대로다.
+- 자동 연동은 `sh:autoFlex:<날짜>:<학생ID>` 표식으로 관리하고(`store.js` `days/<날짜>/shuttle/autoFlex/<ID>`), 수동 보강(`att:dayAdd`·수동 `makeup`/`dayMove`)·수동 출석 체크·영구 이동은 덮어쓰지 않는다. `attSheetPayload` 에는 이 키가 들어가지 않는다.
+- 차량 `직접 입력` 보강(`saveShMk`, 오늘만)에서 이름이 고유 원생으로 매칭되면 `sh:mk` 항목에 `sid`를 저장하고 `linkAttMakeup`으로 출석부 보강까지 연동한다. 매칭되지 않는 외부 이름은 기존처럼 `sid` 없이 저장한다.
 
 ### 기기별 전체화면 (2026-12-21 수정, v1.0.21)
 

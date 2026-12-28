@@ -28,6 +28,8 @@
     mkSet:  new RegExp("^att:mkSet:" + D + ":([^:]+)$"),
     move:   new RegExp("^att:dayMove:" + D + ":([^:]+)$"),
     dayAdd: new RegExp("^att:dayAdd:" + D + ":([^:]+)$"),
+    // 유동 학생(flex) 출석부 오늘만 이동 자동 플래그(v1.0.24) — 날짜 하루만(days 아래, 차량 노드)
+    flexAuto: new RegExp("^sh:autoFlex:" + D + ":([^:]+)$"),
     shCell: new RegExp("^sh:(st|abs|auto|attToSh):" + D + ":([1-3]):(\\d+):(pick|drop):(.+)$"),
     shMk:   new RegExp("^sh:mk:" + D + ":([1-3]):(\\d+)$"),
     shFlex: new RegExp("^sh:flex:" + D + "$"),
@@ -63,6 +65,7 @@
     if ((m = R.mkSet.exec(k)))   return ["days", m[1], "mkSet", enc(m[2])];
     if ((m = R.move.exec(k)))    return ["days", m[1], "dayMove", enc(m[2])];
     if ((m = R.dayAdd.exec(k)))  return ["days", m[1], "dayAdd", enc(m[2])];
+    if ((m = R.flexAuto.exec(k))) return ["days", m[1], "shuttle", "autoFlex", enc(m[2])];
     if ((m = R.shCell.exec(k)))  return ["days", m[2], "shuttle", m[1], m[3], m[4], m[5], enc(m[6])];
     if ((m = R.shMk.exec(k)))    return ["days", m[1], "shuttle", "mk", m[2], m[3]];
     if ((m = R.shFlex.exec(k)))  return ["days", m[1], "shuttle", "flex"];
@@ -96,6 +99,7 @@
         if (sub === "mk")        return n === 6 ? "sh:mk:" + d + ":" + p[4] + ":" + p[5] : null;
         if (sub === "routeDay")  return n === 5 ? "sh:route:day:" + d + ":" + p[4] : null;
         if (sub === "flex")      return n === 4 ? "sh:flex:" + d : null;
+        if (sub === "autoFlex")  return n === 5 ? "sh:autoFlex:" + d + ":" + dec(p[4]) : null;
         if (sub === "autoAtt")   return n === 5 ? "sh:autoAtt:" + d + ":" + dec(p[4])
                                  : n === 6 ? "sh:autoAtt:" + d + ":" + dec(p[4]) + ":" + p[5] : null;
         if (sub === "autoAttMk") return n === 5 ? "sh:autoAttMk:" + d + ":" + dec(p[4]) : null;

@@ -1756,8 +1756,8 @@
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
-<script src="firebase-config.js?v=1.0.23"></script>
-<script src="store.js?v=1.0.23"></script>
+<script src="firebase-config.js?v=1.0.24"></script>
+<script src="store.js?v=1.0.24"></script>
 <script>
 var STUDENTS = [];        /* 로그인 뒤 attendance/roster 에서 채운다 */
 var SHUTTLE_ROUTES = {};  /* 로그인 뒤 attendance/roster/routes 에서 채운다 */
@@ -3310,6 +3310,8 @@ function cycleShStatus(sess, stopIdx, type, name) {
     LS.removeItem(shAutoKey(dateStr, sess, stopIdx, "drop", name));
   }
   const attNote = linkShAbsence(name, next, sess);
+  // v1.0.24: 유동 학생(flex) 승차 O → 오늘 출석부 그 부로 연동(일반 고정 학생은 빈 문자열).
+  const flexNote = type === "pick" ? syncShFlexPickToAtt(name, sess, next) : "";
   const sObj = resolveStudentByName(name);
   const who = (sObj && sObj.name) || String(name).replace(/^mk:/, "");
   const isMk = String(name).indexOf("mk:") === 0;
@@ -3324,7 +3326,8 @@ function cycleShStatus(sess, stopIdx, type, name) {
         shStopName(sess, stopIdx, dateStr),
         isMk ? "보강" : "",
         drops ? `하차 ${drops}칸 연동` : "",
-        attNote
+        attNote,
+        flexNote
       ].filter(Boolean).join(" · ")
     };
   });
@@ -3362,14 +3365,141 @@ function setShFlex(val) {
   const prev = getShFlex();
   if (!val) LS.removeItem(k);
   else LS.setItem(k, val);
+  // v1.0.24: 유동 학생(flex) 1·2부 확정 → 오늘 출석부에도 그 부로 오늘만 이동(자동 플래그).
+  let flexAttNote = "";
+  shFlexStudents().forEach(s => {
+    const note = syncShFlexToAtt(s, val);
+    if (note) flexAttNote = flexAttNote ? `${flexAttNote} · ${note}` : note;
+  });
   if (prev !== val) {
     logTimelineNow({
       cat: "roster", source: "차량", action: val ? "부 확정" : "해제",
       title: `${shFlexName() || "유동 학생"} 오늘 ${val ? val + "부" : "탑승 부 미정"}`,
-      detail: "유동 학생 · 차량 1·2부 표시 전환"
+      detail: ["유동 학생 · 차량 1·2부 표시 전환", flexAttNote].filter(Boolean).join(" · ")
     });
   }
   renderShuttle();
+}
+
+// --- 유동 학생(flex) ↔ 오늘 출석부 연동 (v1.0.24) ---
+// 노선에 flex 표시가 있는 학생(월·금 1·2부 유동)을 오늘 노선에서 찾는다.
+function shFlexStudents() {
+  const dayKor = getDayKor(currentDate);
+  const dayRoutes = SHUTTLE_ROUTES[dayKor] || {};
+  const out = [];
+  Object.keys(dayRoutes).forEach(sk => {
+    getEffectiveStops(currentDate, dayKor, Number(sk)).forEach(st => {
+      ["pick", "drop"].forEach(type => {
+        (st[type] || []).forEach(it => {
+          if (!it || typeof it !== "object" || !it.flex) return;
+          const s = resolveStudentByName(it.name);
+          if (s && !out.some(x => x.id === s.id)) out.push(s);
+        });
+      });
+    });
+  });
+  return out;
+}
+// 이 자동 연동이 오늘만 이동(att:dayMove + makeup)을 걸었다는 표식. 수동 보강·영구 이동과 구분하기 위한 것.
+function attFlexAutoKey(dateStr, id) { return `sh:autoFlex:${dateStr}:${id}`; }
+function getAttFlexAuto(dateStr, id) {
+  try {
+    const v = JSON.parse(LS.getItem(attFlexAutoKey(dateStr, id)) || "null");
+    return (v && typeof v === "object" && v.to) ? v : null;
+  } catch { return null; }
+}
+function setAttFlexAuto(dateStr, id, obj) {
+  LS.setItem(attFlexAutoKey(dateStr, id), JSON.stringify(obj));
+}
+function clearAttFlexAuto(dateStr, id) {
+  LS.removeItem(attFlexAutoKey(dateStr, id));
+}
+// 오늘 출석부에서 이 학생을 targetKey 부로 '오늘만 이동'한다(att:dayMove + setMakeupSessions).
+// 영구 이동(att:permAdd/att:permDel)은 절대 건드리지 않고, 수동 보강(attDayAdd·수동 makeup·수동 dayMove)이나
+// 수동 출석 체크(att:날짜:ID:부)도 덮어쓰지 않는다.
+function applyFlexAutoMove(s, targetKey, source) {
+  if (!s || !targetKey) return "";
+  const dateStr = currentDate;
+  const home = attHomeSessKey(dateStr, s);
+  if (!home || home === targetKey) return "";
+  if (LS.getItem(attDayAddKey(dateStr, s.id))) return "";   // 수동 '추가 수업'이 있으면 그대로 둔다
+  const flag = getAttFlexAuto(dateStr, s.id);
+  if (flag) {
+    const mks0 = getAllMakeupSessions(dateStr, s.id);
+    const dm0 = LS.getItem(attDayMoveKey(dateStr, s.id)) || "";
+    const intact = mks0.length === 1 && mks0[0] === flag.to && dm0 && (dm0 === flag.from || dm0 === home);
+    if (intact) {
+      if (flag.to === targetKey) {          // 이미 그 부로 연동돼 있다
+        if (source === "bar" && flag.by !== "bar") setAttFlexAuto(dateStr, s.id, { from: flag.from, to: flag.to, by: "bar" });
+        return "";
+      }
+      clearFlexAutoMove(s);                 // 다른 부로 옮기기 전에 이전 자동 이동만 해제
+    } else {
+      // 자동 이동 뒤 수동으로 바뀐 상태면 덮어쓰지 않는다.
+      clearAttFlexAuto(dateStr, s.id);
+      return "";
+    }
+  }
+  const mks = getAllMakeupSessions(dateStr, s.id);
+  const dm = LS.getItem(attDayMoveKey(dateStr, s.id)) || "";
+  if (mks.length || dm) return "";          // 수동 보강·수동 오늘만 이동이 있으면 그대로 둔다
+  setMakeupSessions(dateStr, s.id, [targetKey]);
+  LS.setItem(attDayMoveKey(dateStr, s.id), home);
+  setAttFlexAuto(dateStr, s.id, { from: home, to: targetKey, by: source || "bar" });
+  return `출석부 ${sessLabelOf(targetKey).split(" · ")[0]}로 오늘만 이동`;
+}
+// 이 자동 연동이 건 이동 플래그만 안전하게 해제한다(수동 보강·영구 이동·수동 출석 체크는 그대로).
+function clearFlexAutoMove(s) {
+  if (!s) return "";
+  const dateStr = currentDate;
+  const flag = getAttFlexAuto(dateStr, s.id);
+  if (!flag) return "";
+  clearAttFlexAuto(dateStr, s.id);
+  if (LS.getItem(attDayAddKey(dateStr, s.id))) return "";   // 수동 '추가 수업'이 섞이면 손대지 않는다
+  const mks = getAllMakeupSessions(dateStr, s.id);
+  if (mks.indexOf(flag.to) >= 0) removeMakeupSession(dateStr, s.id, flag.to);
+  const rest = getAllMakeupSessions(dateStr, s.id);
+  const dm = LS.getItem(attDayMoveKey(dateStr, s.id)) || "";
+  const home = attHomeSessKey(dateStr, s);
+  if (!rest.length && dm && (dm === flag.from || dm === home)) {
+    LS.removeItem(attDayMoveKey(dateStr, s.id));
+  }
+  const backKey = flag.from || home;
+  return backKey ? `출석부 ${sessLabelOf(backKey).split(" · ")[0]} 복구` : "";
+}
+// 차량 상단 유동 바(1부/2부 확정·미정) → 오늘 출석부 연동.
+function syncShFlexToAtt(s, val) {
+  if (!s) return "";
+  const targetKey = val ? (SH_TO_ATT_SESS[val] || "") : "";
+  const home = attHomeSessKey(currentDate, s);
+  if (!home) return getAttFlexAuto(currentDate, s.id) ? clearFlexAutoMove(s) : "";
+  if (targetKey && targetKey !== home) return applyFlexAutoMove(s, targetKey, "bar");
+  return clearFlexAutoMove(s);
+}
+// 유동 학생(flex) 승차 칸 상태 변화 → 오늘 출석부 연동(cycleShStatus 에서 호출).
+//   O  : sh:flex가 미정이거나 체크된 부와 다르면 그 부의 출석부에도 표시(원래 부와 다르면 오늘만 이동)
+//   "" : 이 차량 탑승 표시가 건 자동 이동만 되돌린다(확정된 부·수동 변경·일반 고정 학생은 건드리지 않음)
+function syncShFlexPickToAtt(rawName, sess, next) {
+  const s = resolveStudentByName(rawName);
+  if (!s) return "";
+  if (!shFlexStudents().some(x => x.id === s.id)) return "";
+  const targetKey = SH_TO_ATT_SESS[sess];
+  if (!targetKey) return "";
+  const flx = getShFlex();
+  if (next === "O") {
+    if (flx && String(flx) === String(sess)) return "";
+    const home = attHomeSessKey(currentDate, s);
+    if (!home) return "";
+    if (targetKey === home) return clearFlexAutoMove(s);
+    return applyFlexAutoMove(s, targetKey, "sh");
+  }
+  if (next === "") {
+    const flag = getAttFlexAuto(currentDate, s.id);
+    if (!flag || flag.by !== "sh") return "";
+    if (flx && SH_TO_ATT_SESS[flx] === flag.to) return "";   // 차량 바에서 확정한 부면 유지
+    return clearFlexAutoMove(s);
+  }
+  return "";
 }
 function getShMakeups(sess, stopIdx) {
   try { return JSON.parse(LS.getItem(`sh:mk:${currentDate}:${sess}:${stopIdx}`) || "[]"); }
@@ -4079,12 +4209,16 @@ function saveShMk() {
       input.value = "";
       return;
     }
-    arr.push({ type: shMkType, name });
+    // v1.0.24: 고유 학생이면 sid 저장 + 출석부 보강 연동(외부 이름은 기존처럼 sid 없이 저장).
+    const st = resolveStudentByName(name);
+    if (st) arr.push({ type: shMkType, name, sid: st.id });
+    else arr.push({ type: shMkType, name });
     LS.setItem(`sh:mk:${currentDate}:${shSess}:${shMkStopIdx}`, JSON.stringify(arr));
+    const attNote = st ? linkAttMakeup(st.id) : "";
     logTimelineNow({
       cat: "roster", source: "차량", action: "보강",
       title: `${name} ${typeLabel} 보강 추가`,
-      detail: [`${shSess}부`, stopName, "오늘만", "직접 입력"].filter(Boolean).join(" · ")
+      detail: [`${shSess}부`, stopName, "오늘만", "직접 입력", attNote].filter(Boolean).join(" · ")
     });
     shMkNotice = "";
   }
@@ -5061,6 +5195,6 @@ switchTab("shuttle");
 }
 window.boot = boot;
 </script>
-<script src="app-boot.js?v=1.0.23"></script>
+<script src="app-boot.js?v=1.0.24"></script>
 </body>
 </html>

@@ -349,11 +349,12 @@ html[data-theme="dark"] .scol.rate b.hi{color:var(--brand)}
 .mlabel .mrng{display:inline-block;margin-top:4px;font-family:Pretendard,sans-serif;font-size:10.5px;font-weight:800;color:var(--brand-2);background:var(--brand-soft);border:1px solid rgba(15,157,110,.28);border-radius:999px;padding:2px 8px;letter-spacing:0;line-height:1.35}
 html[data-theme="dark"] .mlabel .mrng{color:var(--brand)}
 .mlabel .mrng.cal{color:var(--ink-3);background:var(--card-2);border-color:var(--line)}
-.mtab thead th.dcol.hol{color:var(--rose);height:auto;min-height:42px;padding:3px 0 2px}
+.mtab thead th.dcol.hol{color:var(--rose)}
 .mtab thead th.dcol.hol small{color:var(--rose);opacity:.95}
-.mtab thead th.dcol.hol em{display:block;font-style:normal;font-size:8.5px;font-weight:800;line-height:1.1;color:var(--rose);letter-spacing:-.04em;word-break:break-all;padding:0 1px}
+.mtab td.dcol.hol{background:rgba(207,81,72,.075)}
 .mtab .dcol.hol{width:34px;min-width:34px}
-.mtab .cell.empty-c.hol{color:var(--rose);background:rgba(207,81,72,.08);font-size:11px}
+.mtab .cell.empty-c.hol{color:var(--rose);background:transparent;font-size:11px}
+.mtab .cell.empty-c.hol.hol-ch{font-family:Pretendard,-apple-system,system-ui,sans-serif;font-size:15px;font-weight:800;line-height:1.1;letter-spacing:0}
 
 /* ---------- 📅 수업 월 설정 sheet ---------- */
 .smsum{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--brand-soft);border:1px solid rgba(15,157,110,.25);font-size:12.5px;font-weight:800;color:var(--brand-2);line-height:1.3}
@@ -1425,14 +1426,14 @@ function renderMonthly(){
           var md = (dt.getMonth()+1)+'/'+dt.getDate();
           if (hol) {
             return '<th class="dcol hol'+(d===today?' today':'')+'" title="'+esc(fmtFull(d)+' · '+hol)+'">'+md
-              + '<small>'+WEEK[dt.getDay()]+'</small><em>'+esc(hol)+'</em></th>';
+              + '<small>'+WEEK[dt.getDay()]+'</small></th>';
           }
           return '<th class="dcol'+(d===today?' today':'')+'">'+md+'<small>'+WEEK[dt.getDay()]+'</small></th>';
         }).join('')
       + '<th class="scol">출석</th><th class="scol">총수업</th><th class="scol rate">출석률</th>'
       + '</tr></thead><tbody>';
 
-    data.rows.forEach(function(row){
+    data.rows.forEach(function(row, ridx){
       var anyX = row.x > 0;
       html += '<tr'+(anyX?' class="is-x"':'')+'>'
         + '<td class="nmcol" title="'+esc(data.nm(row.s))+(row.s.gcn?' · '+esc(row.s.gcn):'')+'"><span>'+esc(data.nm(row.s))+'</span><span class="g">'+esc(row.s.gcn||'')+'</span></td>'
@@ -1440,8 +1441,10 @@ function renderMonthly(){
             var d = cols[i];
             var hol = holidayOf(d);
             var reason = (data.recByDate[d][row.s.id] && data.recByDate[d][row.s.id].r) || '';
-            var cls = v === 'O' ? 'cell o' : v === 'X' ? 'cell x' : ('cell empty-c' + (hol ? ' hol' : ''));
-            var txt = v === 'O' ? 'O' : v === 'X' ? 'X' : '·';
+            // 공휴일은 이름을 세로로 한 글자씩(학생 줄마다) 빨간 글씨로 적는다. 기록이 있는 칸은 실제 출결 표시.
+            var hch = (hol && v !== 'O' && v !== 'X') ? hol.replace(/\s+/g, '').charAt(ridx) : '';
+            var cls = v === 'O' ? 'cell o' : v === 'X' ? 'cell x' : ('cell empty-c' + (hol ? ' hol' : '') + (hch ? ' hol-ch' : ''));
+            var txt = v === 'O' ? 'O' : v === 'X' ? 'X' : (hch ? esc(hch) : '·');
             return '<td class="dcol'+(hol?' hol':'')+(d===today?' today':'')+'"><button class="'+cls+'" data-cell="'+esc(d)+'" data-id="'+esc(row.s.id)+'" aria-label="'+esc(data.nm(row.s))+' '+esc(fmtFull(d))+(hol?' '+esc(hol):'')+' '+(v==='O'?'출석':v==='X'?'결석 '+reason:'미체크')+'">'+txt+'</button></td>';
           }).join('')
         + '<td class="scol"><b>'+row.o+'</b></td>'

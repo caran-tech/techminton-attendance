@@ -8,7 +8,7 @@
  *  · 캐시 이름은 `tm-school-` 접두사로만 지운다 — 체육관 출석부(루트)의 캐시(tm-att-…)를 건드리지 않는다.
  *  · 학생 명단은 캐시에 넣지 않는다(로그인 뒤 Firebase 에서만 받는다).
  */
-const VERSION = "tm-school-v4";  // 2026-12-31 수업 월(수업일 목록·휴강/주 추가)·공휴일 빨간 표기
+const VERSION = "tm-school-v5";  // 2026-12-31 공휴일 이름을 월간 출석표 세로(한 줄에 한 글자) 빨간 글씨로
 const CACHE_PREFIX = "tm-school-";
 const SHELL = [
   "./",

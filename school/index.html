@@ -7,14 +7,14 @@
 <meta name="theme-color" content="#0b5b42">
 <title>방과후 출석부</title>
 <meta name="description" content="태전테크민턴 · 초등 방과후·늘봄 출석부">
-<link rel="manifest" href="manifest.webmanifest?v=20261218">
+<link rel="manifest" href="manifest.webmanifest?v=20261231">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="방과후 출석부">
-<link rel="icon" href="favicon.svg?v=20261218" type="image/svg+xml">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=20261218">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=20261218">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261218">
+<link rel="icon" href="favicon.svg?v=20261231" type="image/svg+xml">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=20261231">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=20261231">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261231">
 <style>
 :root{
   --bg:#eef3ef;
@@ -125,6 +125,9 @@ html[data-wide] .wrap{max-width:820px;padding:0 24px}
 .dbox .dw{font-size:11.5px;font-weight:700;color:#a8e6cb;letter-spacing:.04em}
 .dbox .dd{font-family:Jua,Pretendard,sans-serif;font-size:22px;line-height:1.18;color:#fff}
 .dbox .dy{font-size:10.5px;color:rgba(255,255,255,.62);letter-spacing:.06em}
+.dbox .dhol{font-size:11px;font-weight:800;color:#ffc2b8;letter-spacing:.02em;line-height:1.2}
+.dbox.is-hol{box-shadow:inset 0 0 0 1.5px rgba(255,170,158,.8)}
+.dbox.is-hol .dd{color:#ffd9d2}
 .todaybtn{height:36px;flex:none;padding:0 13px;border-radius:999px;font-size:12.5px;font-weight:700;color:#fff;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
 .todaybtn.on{background:#fff;color:#0b5b42;box-shadow:none}
 
@@ -342,6 +345,38 @@ html[data-theme="dark"] .scol.rate b.hi{color:var(--brand)}
 .mlegend .tag b{font-family:"JetBrains Mono",monospace;font-weight:700;color:var(--rose)}
 .mtools{display:flex;gap:7px;margin-top:12px}
 .mtools .btn{flex:1;height:44px;font-size:12.5px}
+.mtools .btn.sm-session{flex:.9 1 0}
+.mlabel .mrng{display:inline-block;margin-top:4px;font-family:Pretendard,sans-serif;font-size:10.5px;font-weight:800;color:var(--brand-2);background:var(--brand-soft);border:1px solid rgba(15,157,110,.28);border-radius:999px;padding:2px 8px;letter-spacing:0;line-height:1.35}
+html[data-theme="dark"] .mlabel .mrng{color:var(--brand)}
+.mlabel .mrng.cal{color:var(--ink-3);background:var(--card-2);border-color:var(--line)}
+.mtab thead th.dcol.hol{color:var(--rose);height:auto;min-height:42px;padding:3px 0 2px}
+.mtab thead th.dcol.hol small{color:var(--rose);opacity:.95}
+.mtab thead th.dcol.hol em{display:block;font-style:normal;font-size:8.5px;font-weight:800;line-height:1.1;color:var(--rose);letter-spacing:-.04em;word-break:break-all;padding:0 1px}
+.mtab .dcol.hol{width:34px;min-width:34px}
+.mtab .cell.empty-c.hol{color:var(--rose);background:rgba(207,81,72,.08);font-size:11px}
+
+/* ---------- 📅 수업 월 설정 sheet ---------- */
+.smsum{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--brand-soft);border:1px solid rgba(15,157,110,.25);font-size:12.5px;font-weight:800;color:var(--brand-2);line-height:1.3}
+.smsum.cal{background:var(--card-2);border-color:var(--line);color:var(--ink-2)}
+.smsum small{display:block;font-size:10.5px;font-weight:600;color:var(--ink-3);margin-top:2px}
+.smsum .smcnt{flex:none;font-family:"JetBrains Mono",monospace;font-size:13px;font-weight:800;color:var(--brand-2);white-space:nowrap}
+html[data-theme="dark"] .smsum{color:var(--brand)}
+html[data-theme="dark"] .smsum .smcnt{color:var(--brand)}
+.smdates{margin-top:8px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card-2)}
+.smrow{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 10px;border-bottom:1px solid var(--line);min-height:46px}
+.smrow:last-child{border-bottom:0}
+.smn{flex:none;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:10.5px;font-weight:800;background:var(--card);border:1px solid var(--line);color:var(--ink-2);font-family:"JetBrains Mono",monospace}
+.smdate{flex:1;min-width:0;font-size:13.5px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.smdate.is-hol{color:var(--rose)}
+.smdate em{font-style:normal;font-weight:800;color:var(--rose);margin-left:5px;font-size:11.5px}
+.smbtn{flex:none;height:34px;padding:0 10px;border-radius:9px;font-size:11.5px;font-weight:800;color:var(--ink-2);background:var(--card);border:1px solid var(--line)}
+.smbtn:active{background:var(--bg-2)}
+.smstart{display:flex;align-items:center;gap:8px;margin-top:10px}
+.smstart label{flex:none;font-size:11.5px;font-weight:800;color:var(--ink-3)}
+.smstart input{flex:1;min-width:0;height:44px;border-radius:11px;border:1px solid var(--line-2);background:var(--card-2);padding:0 10px;font-size:14px;font-weight:700}
+.smacts{display:flex;gap:6px;margin-top:10px}
+.smact{flex:1 1 0;min-width:0;height:42px;border-radius:10px;background:var(--card);border:1px solid var(--line-2);font-size:12px;font-weight:800;color:var(--ink-2);display:flex;align-items:center;justify-content:center;padding:0 4px;white-space:nowrap}
+.smact:active{background:var(--bg-2)}
 
 /* ---------- roster ---------- */
 .rhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:5px 2px}
@@ -433,6 +468,8 @@ html[data-theme="dark"] .minibar,html:not([data-theme]) .minibar{}
   box-shadow:0 12px 30px -12px rgba(0,0,0,.6);transition:transform .24s cubic-bezier(.22,.9,.28,1);
 }
 .toast.show{transform:translate(-50%,0)}
+body.sheet-open .toast{top:calc(14px + env(safe-area-inset-top,0px));bottom:auto;transform:translate(-50%,-160%)}
+body.sheet-open .toast.show{transform:translate(-50%,0)}
 .toast button{flex:none;padding:5px 9px;border-radius:8px;background:rgba(255,255,255,.16);color:#9fe8c9;font-size:12px;font-weight:800}
 .toast #toastMsg{min-width:0}
 @media (prefers-reduced-motion:reduce){
@@ -530,6 +567,7 @@ html[data-theme="dark"] .vtog.on{color:var(--brand)}
         <span class="dw" id="dWeek">금요일</span>
         <span class="dd" id="dMain">12월 11일</span>
         <span class="dy" id="dYear">2026년</span>
+        <span class="dhol" id="dHoliday" hidden></span>
       </button>
       <button class="round" id="nextDay" aria-label="다음 날짜">›</button>
       <button class="todaybtn" id="todayBtn">오늘</button>
@@ -627,11 +665,11 @@ html[data-theme="dark"] .vtog.on{color:var(--brand)}
 </div>
 </div><!-- /#app -->
 
-<script src="vendor/firebase-app-compat.js?v=20261218"></script>
-<script src="vendor/firebase-auth-compat.js?v=20261218"></script>
-<script src="vendor/firebase-database-compat.js?v=20261218"></script>
-<script src="firebase-config.js?v=20261218"></script>
-<script src="store.js?v=20261218"></script>
+<script src="vendor/firebase-app-compat.js?v=20261231"></script>
+<script src="vendor/firebase-auth-compat.js?v=20261231"></script>
+<script src="vendor/firebase-database-compat.js?v=20261231"></script>
+<script src="firebase-config.js?v=20261231"></script>
+<script src="store.js?v=20261231"></script>
 <script>
 (function(){
 'use strict';
@@ -770,6 +808,47 @@ function shiftDate(s,n){ var d = dateObj(s); d.setDate(d.getDate()+n); return ds
 function fmtShort(s){ var d = dateObj(s); return (d.getMonth()+1)+'월 '+d.getDate()+'일'; }
 function fmtFull(s){ var d = dateObj(s); return (d.getMonth()+1)+'월 '+d.getDate()+'일 ('+WEEK[d.getDay()]+')'; }
 
+/* ================= 공휴일 (2026-12 ~ 2027-12) =================
+   우주항공청 2027년 월력요항 기준. 공휴일도 출석부에 그대로 두고 빨간색 이름만 표시한다. */
+var HOLIDAYS = {
+  '2026-12-25':'크리스마스',
+  '2027-01-01':'신정',
+  '2027-02-06':'설날 연휴', '2027-02-07':'설날', '2027-02-08':'설날 연휴', '2027-02-09':'대체공휴일',
+  '2027-03-01':'삼일절',
+  '2027-05-01':'노동절', '2027-05-03':'대체공휴일', '2027-05-05':'어린이날', '2027-05-13':'부처님오신날',
+  '2027-06-06':'현충일',
+  '2027-07-17':'제헌절', '2027-07-19':'대체공휴일',
+  '2027-08-15':'광복절', '2027-08-16':'대체공휴일',
+  '2027-09-14':'추석 연휴', '2027-09-15':'추석', '2027-09-16':'추석 연휴',
+  '2027-10-03':'개천절', '2027-10-04':'대체공휴일', '2027-10-09':'한글날', '2027-10-11':'대체공휴일',
+  '2027-12-25':'크리스마스', '2027-12-27':'대체공휴일'
+};
+function holidayOf(d){ return HOLIDAYS[d] || ''; }
+
+/* ================= 수업 월 (attendance/school/sessionMonths) =================
+   학교·월마다 수업하는 날짜 목록. 없으면 달력의 그 요일 전체를 쓴다. */
+var SESSION_KEY = 'att:v1:sessionMonths';
+function allSessionMonths(){
+  var o = readJSON(SESSION_KEY);
+  return (o && typeof o === 'object') ? o : {};
+}
+function sessionDates(school, ym){
+  var a = allSessionMonths();
+  var arr = a && a[school] && a[school][ym];
+  if (!Array.isArray(arr)) return null;
+  var out = arr.map(String).filter(function(x){ return /^\d{4}-\d{2}-\d{2}$/.test(x); }).sort();
+  return out.length ? out : null;
+}
+function saveSessionMonth(school, ym, arr){
+  var all = allSessionMonths();
+  if (!all[school] || typeof all[school] !== 'object') all[school] = {};
+  if (arr && arr.length) all[school][ym] = arr.map(String).sort();
+  else delete all[school][ym];
+  if (!Object.keys(all[school]).length) delete all[school];
+  writeJSON(SESSION_KEY, all);
+  if (S.view === 'monthly') renderMonthly(); else afterChange();
+}
+
 /* ================= state ================= */
 var S = { school: '', cls: 'A', date: todayStr(), view: 'daily', month: todayStr().slice(0,7),
           rankQ: 4, rankYear: new Date().getFullYear(), rankFrom: '', rankTo: '' };
@@ -856,10 +935,17 @@ function toggleTheme(){
 /* ================= render: header / pickers ================= */
 function renderDate(){
   var d = dateObj(S.date);
+  var hol = holidayOf(S.date);
   $('#dWeek').textContent = WEEK_LONG[d.getDay()];
   $('#dMain').textContent = (d.getMonth()+1)+'월 '+d.getDate()+'일';
   $('#dYear').textContent = d.getFullYear()+'년';
   $('#todayBtn').classList.toggle('on', S.date === todayStr());
+  var hb = $('#dHoliday'), box = $('#dateBtn');
+  if (hb) { hb.textContent = hol || ''; hb.hidden = !hol; }
+  if (box) {
+    box.classList.toggle('is-hol', !!hol);
+    box.setAttribute('aria-label', '날짜 선택' + (hol ? ' · ' + hol : ''));
+  }
 }
 
 function renderSchools(){
@@ -1205,9 +1291,12 @@ function clearDay(){
 /* ================= monthly ================= */
 function monthCols(){
   var ym = S.month;
-  var y = parseInt(ym.slice(0,4),10), m = parseInt(ym.slice(5,7),10);
   var schM = SCHOOL_MAP[S.school];
   if (!schM) return [];
+  /* 수업 월이 설정된 달은 그 날짜 목록을 그대로 열로 쓴다 */
+  var cfg = sessionDates(S.school, ym);
+  if (cfg) return cfg;
+  var y = parseInt(ym.slice(0,4),10), m = parseInt(ym.slice(5,7),10);
   var wd = schM.day;
   var total = new Date(y, m, 0).getDate();
   var cols = [];
@@ -1262,8 +1351,21 @@ function monthData(){
 function ensureMonthLoaded(){
   if (typeof LS === 'undefined' || !LS.ensureMonth) return;
   var ym = S.month;
-  if (LS.hasMonth(ym)) return;
-  LS.ensureMonth(ym).then(function(){
+  var cols = monthCols();
+  var months = [ym];
+  if (cols.length) {
+    var a = cols[0].slice(0,7), b = cols[cols.length-1].slice(0,7);
+    var yy = parseInt(a.slice(0,4),10), mo = parseInt(a.slice(5,7),10);
+    for (var guard = 0; guard < 24; guard++) {
+      var mm = yy + '-' + pad(mo);
+      if (months.indexOf(mm) < 0) months.push(mm);
+      if (mm >= b) break;
+      mo++; if (mo > 12) { mo = 1; yy++; }
+    }
+  }
+  var need = months.filter(function(x){ return !LS.hasMonth(x); });
+  if (!need.length) return;
+  Promise.all(need.map(function(x){ return LS.ensureMonth(x); })).then(function(){
     if (S.view === 'monthly' && S.month === ym) renderMonthly();
   });
 }
@@ -1277,6 +1379,13 @@ function ensureRangeLoaded(){
   });
 }
 
+function monthRangeText(cols, isCfg){
+  if (!cols.length) return '';
+  var a = dateObj(cols[0]), b = dateObj(cols[cols.length-1]);
+  var rng = (a.getMonth()+1)+'/'+a.getDate()+' ~ '+(b.getMonth()+1)+'/'+b.getDate();
+  return (isCfg ? '수업 ' : '달력 기준 ') + rng + ' · ' + cols.length + '회';
+}
+
 function renderMonthly(){
   ensureMonthLoaded();
   var ym = S.month;
@@ -1284,11 +1393,14 @@ function renderMonthly(){
   var data = monthData();
   var cols = data.cols;
   var today = todayStr();
+  var isCfg = !!sessionDates(S.school, ym);
   var html = '';
 
   html += '<div class="card mnav">'
     + '<button class="mbtn" data-m="-1" aria-label="이전 달">‹</button>'
-    + '<div class="mlabel">'+y+'년 '+m+'월<small>'+esc(S.school)+' '+esc(S.cls)+'반 · '+esc(classTime())+'</small></div>'
+    + '<div class="mlabel">'+y+'년 '+m+'월<small>'+esc(S.school)+' '+esc(S.cls)+'반 · '+esc(classTime())+'</small>'
+      + (cols.length ? '<span class="mrng'+(isCfg?'':' cal')+'">'+esc(monthRangeText(cols, isCfg))+'</span>' : '')
+      + '</div>'
     + '<button class="mbtn" data-m="1" aria-label="다음 달">›</button>'
     + '<button class="mnow" data-m="0">이번 달</button>'
     + '</div>';
@@ -1307,7 +1419,13 @@ function renderMonthly(){
       + '<th class="nmcol">학생</th>'
       + cols.map(function(d){
           var dt = dateObj(d);
-          return '<th class="dcol'+(d===today?' today':'')+'">'+(dt.getMonth()+1)+'/'+dt.getDate()+'<small>'+WEEK[dt.getDay()]+'</small></th>';
+          var hol = holidayOf(d);
+          var md = (dt.getMonth()+1)+'/'+dt.getDate();
+          if (hol) {
+            return '<th class="dcol hol'+(d===today?' today':'')+'" title="'+esc(fmtFull(d)+' · '+hol)+'">'+md
+              + '<small>'+WEEK[dt.getDay()]+'</small><em>'+esc(hol)+'</em></th>';
+          }
+          return '<th class="dcol'+(d===today?' today':'')+'">'+md+'<small>'+WEEK[dt.getDay()]+'</small></th>';
         }).join('')
       + '<th class="scol">출석</th><th class="scol">총수업</th><th class="scol rate">출석률</th>'
       + '</tr></thead><tbody>';
@@ -1318,10 +1436,11 @@ function renderMonthly(){
         + '<td class="nmcol" title="'+esc(data.nm(row.s))+(row.s.gcn?' · '+esc(row.s.gcn):'')+'"><span>'+esc(data.nm(row.s))+'</span><span class="g">'+esc(row.s.gcn||'')+'</span></td>'
         + row.cells.map(function(v, i){
             var d = cols[i];
+            var hol = holidayOf(d);
             var reason = (data.recByDate[d][row.s.id] && data.recByDate[d][row.s.id].r) || '';
-            var cls = v === 'O' ? 'cell o' : v === 'X' ? 'cell x' : 'cell empty-c';
+            var cls = v === 'O' ? 'cell o' : v === 'X' ? 'cell x' : ('cell empty-c' + (hol ? ' hol' : ''));
             var txt = v === 'O' ? 'O' : v === 'X' ? 'X' : '·';
-            return '<td class="dcol'+(d===today?' today':'')+'"><button class="'+cls+'" data-cell="'+esc(d)+'" data-id="'+esc(row.s.id)+'" aria-label="'+esc(data.nm(row.s))+' '+esc(fmtFull(d))+' '+(v==='O'?'출석':v==='X'?'결석 '+reason:'미체크')+'">'+txt+'</button></td>';
+            return '<td class="dcol'+(hol?' hol':'')+(d===today?' today':'')+'"><button class="'+cls+'" data-cell="'+esc(d)+'" data-id="'+esc(row.s.id)+'" aria-label="'+esc(data.nm(row.s))+' '+esc(fmtFull(d))+(hol?' '+esc(hol):'')+' '+(v==='O'?'출석':v==='X'?'결석 '+reason:'미체크')+'">'+txt+'</button></td>';
           }).join('')
         + '<td class="scol"><b>'+row.o+'</b></td>'
         + '<td class="scol"><b>'+(row.o+row.x)+'</b></td>'
@@ -1341,6 +1460,7 @@ function renderMonthly(){
     + '</div>';
 
   html += '<div class="mtools">'
+    + '<button class="btn ghost sm-session" data-session>📅 수업 월</button>'
     + '<button class="btn ghost" data-export="copy">표 복사</button>'
     + '<button class="btn brand" data-export="csv">CSV 내려받기</button>'
     + '</div>';
@@ -1353,7 +1473,8 @@ function matrixRows(){
   var data = monthData();
   var head = ['학생','학년-반-번호'].concat(data.cols.map(function(d){
     var dt = dateObj(d);
-    return (dt.getMonth()+1)+'/'+dt.getDate()+'('+WEEK[dt.getDay()]+')';
+    var hol = holidayOf(d);
+    return (dt.getMonth()+1)+'/'+dt.getDate()+'('+WEEK[dt.getDay()]+')' + (hol ? ' ' + hol : '');
   })).concat(['출석','총수업','출석률']);
   var rows = data.rows.map(function(row){
     var label = (data.nm(row.s) !== row.s.name) ? row.s.name+' ('+row.s.gcn+')' : row.s.name;
@@ -1427,6 +1548,140 @@ function periodMonthLabel(){
 
 function copyTable(){
   openTextSheet(tableText());
+}
+
+/* ================= 📅 수업 월 설정 =================
+   학교·월마다 수업일 날짜를 직접 정한다. 저장하면 월간 출석표가 그 날짜만 열로 보여 준다. */
+function defaultSessionStart(ym, wd){
+  var y = parseInt(ym.slice(0,4),10), m = parseInt(ym.slice(5,7),10);
+  var total = new Date(y, m, 0).getDate();
+  for (var d=1; d<=total; d++){
+    if (new Date(y, m-1, d).getDay() === wd) return ym+'-'+pad(d);
+  }
+  return ym+'-01';
+}
+function sessionAuto4(fromStr){
+  var out = [];
+  for (var i=0; i<4; i++) out.push(shiftDate(fromStr, i*7));
+  return out;
+}
+function openSessionMonthSheet(){
+  var school = S.school, ym = S.month;
+  var schM = SCHOOL_MAP[school];
+  if (!schM) return;
+  var wd = schM.day;
+  var y = parseInt(ym.slice(0,4),10), m = parseInt(ym.slice(5,7),10);
+  var baseStart = defaultSessionStart(ym, wd);
+
+  function cfg(){ return sessionDates(school, ym); }
+  function draft(){ return cfg() || sessionAuto4(baseStart); }
+  function dayLabel(d){ var dt = dateObj(d); return (dt.getMonth()+1)+'월 '+dt.getDate()+'일 ('+WEEK[dt.getDay()]+')'; }
+  function mdLabel(d){ var dt = dateObj(d); return (dt.getMonth()+1)+'/'+dt.getDate(); }
+
+  function summaryHtml(){
+    var arr = draft();
+    var isCfg = !!cfg();
+    return '<div class="smsum'+(isCfg?'':' cal')+'">'
+      + '<div>' + (isCfg ? '수업 월 설정됨' : '아직 설정 전')
+        + '<small>' + (isCfg ? '월간 출석표에 이 수업일만 나와요' : '아래 4주로 시작해요 · 버튼을 누르면 저장돼요') + '</small></div>'
+      + '<span class="smcnt">' + mdLabel(arr[0]) + ' ~ ' + mdLabel(arr[arr.length-1]) + ' · ' + arr.length + '회</span>'
+      + '</div>';
+  }
+
+  function rowsHtml(){
+    var arr = draft();
+    return '<div class="smdates">' + arr.map(function(d, i){
+      var hol = holidayOf(d);
+      return '<div class="smrow" data-sm-row="'+i+'">'
+        + '<span class="smn">'+(i+1)+'</span>'
+        + '<span class="smdate'+(hol?' is-hol':'')+'">'+dayLabel(d) + (hol ? '<em>'+esc(hol)+'</em>' : '') + '</span>'
+        + '<button class="smbtn" data-sm-skip="'+i+'" aria-label="'+esc(dayLabel(d))+' 휴강/제외">휴강/제외</button>'
+        + '</div>';
+    }).join('') + '</div>';
+  }
+
+  var html = '<div class="sheethandle"></div>'
+    + '<div class="sheethead"><div class="sh-info"><span class="sh-name">📅 수업 월</span>'
+    + '<span class="sh-sub">'+esc(school)+' '+esc(S.cls)+'반 · '+y+'년 '+m+'월 ('+WEEK_LONG[wd]+' 수업)</span></div>'
+    + '<button class="xbtn" data-x aria-label="닫기">✕</button></div>'
+    + '<div id="smBody"></div>';
+
+  openSheet(html, function(root){
+    var body = root.querySelector('#smBody');
+    function paint(){
+      var isCfg = !!cfg();
+      body.innerHTML = summaryHtml()
+        + '<p class="sh-lab">수업일</p>'
+        + rowsHtml()
+        + '<div class="smstart"><label for="smStart">시작일</label><input type="date" id="smStart" value="'+esc(draft()[0])+'"></div>'
+        + '<div class="smacts">'
+          + '<button class="smact" data-sm-act="add">+1주 추가</button>'
+          + '<button class="smact" data-sm-act="del">− 마지막 주</button>'
+          + '<button class="smact" data-sm-act="reset">초기화 (4주)</button>'
+        + '</div>'
+        + '<div class="sheetfoot">'
+          + '<button class="btn ghost" data-sm-act="clear"'+(isCfg?'':' disabled style="opacity:.45"')+'>설정 해제</button>'
+          + '<button class="btn brand" data-x>완료</button>'
+        + '</div>'
+        + '<p class="sheet-foot-note">휴강/제외를 누르면 그 주를 빼고 다음 주 수업일을 자동으로 채워요. 5주 달은 <b>+1주 추가</b>, 2주 달은 <b>− 마지막 주</b>로 맞춰요.</p>';
+      var inp = body.querySelector('#smStart');
+      if (inp) inp.addEventListener('change', function(){
+        var v = inp.value;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
+        persist(sessionAuto4(v), '시작일을 '+fmtShort(v)+'로 바꿨어요');
+      });
+    }
+    function persist(arr, msg, undo){
+      saveSessionMonth(school, ym, arr);
+      paint();
+      if (msg) {
+        if (undo !== undefined) showToast(msg, '되돌리기', function(){ saveSessionMonth(school, ym, undo); paint(); });
+        else showToast(msg);
+      }
+    }
+    body.addEventListener('click', function(e){
+      if (e.target.closest('[data-x]')) { closeSheet(); return; }
+      var skip = e.target.closest('[data-sm-skip]');
+      if (skip) {
+        var arr = draft();
+        var i = parseInt(skip.getAttribute('data-sm-skip'), 10);
+        if (isNaN(i) || i < 0 || i >= arr.length) return;
+        var prev = arr.slice();
+        var next = arr.slice();
+        next.splice(i, 1);
+        if (!next.length) return;
+        var nx = shiftDate(next[next.length-1], 7);
+        while (next.indexOf(nx) >= 0) nx = shiftDate(nx, 7);
+        next.push(nx);
+        persist(next, fmtShort(arr[i])+' 휴강 · '+fmtShort(nx)+'로 채웠어요', prev);
+        return;
+      }
+      var act = e.target.closest('[data-sm-act]');
+      if (!act) return;
+      var a = act.getAttribute('data-sm-act');
+      var cur = draft();
+      if (a === 'add') {
+        var nx2 = shiftDate(cur[cur.length-1], 7);
+        persist(cur.concat([nx2]), '다음 주 '+fmtShort(nx2)+'를 추가했어요');
+      } else if (a === 'del') {
+        if (cur.length <= 1) { showToast('수업일이 하나뿐이에요'); return; }
+        var removed = cur[cur.length-1];
+        persist(cur.slice(0, -1), fmtShort(removed)+'를 뺐어요', cur.slice());
+      } else if (a === 'reset') {
+        var inp = body.querySelector('#smStart');
+        var s = (inp && /^\d{4}-\d{2}-\d{2}$/.test(inp.value)) ? inp.value : baseStart;
+        var old = cfg();
+        persist(sessionAuto4(s), '시작일부터 4주로 맞췄어요', old === null ? undefined : old);
+      } else if (a === 'clear') {
+        var old2 = cfg();
+        if (!old2) return;
+        saveSessionMonth(school, ym, null);
+        paint();
+        showToast('수업 월 설정을 풀었어요 (달력 기준)', '되돌리기', function(){ saveSessionMonth(school, ym, old2); paint(); });
+      }
+    });
+    paint();
+  });
 }
 
 /* ================= roster ================= */
@@ -2363,6 +2618,7 @@ function bind(){
       else copyTable();
       return;
     }
+    if (e.target.closest('[data-session]')) { openSessionMonthSheet(); return; }
     var cell = e.target.closest('[data-cell]');
     if (cell) openReasonSheet(cell.getAttribute('data-id'), cell.getAttribute('data-cell'));
   });
@@ -2494,6 +2750,6 @@ initTheme();
 syncWide();
 })();
 </script>
-<script src="app-boot.js?v=20261218"></script>
+<script src="app-boot.js?v=20261231"></script>
 </body>
 </html>

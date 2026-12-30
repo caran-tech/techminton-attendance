@@ -10,6 +10,7 @@
  *   att:v1:pts:<학교>:<반>:<YYYY-MM-DD> → attendance/school/points/<날짜>/<학교>/<반>/<학생키>
  *   att:v1:roster:<학교>:<반>           → attendance/school/rosters/<학교>/<반>   (고친 반만 생김)
  *   att:v1:schools                      → attendance/school/schools              (학교 목록·요일·반별 시간)
+ *   att:v1:sessionMonths                → attendance/school/sessionMonths/<학교>/<YYYY-MM> (수업 월별 수업일 목록)
  *   att:v1:theme                        → 이 기기에만 (RTDB 로 보내지 않음)
  *   attendance/school/default_rosters   → fetchDefaultRosters() (5개교 100명 기본 명단)
  *
@@ -30,7 +31,8 @@
     rec: /^att:v1:rec:([^:]+):([^:]+):(\d{4}-\d{2}-\d{2})$/,
     pts: /^att:v1:pts:([^:]+):([^:]+):(\d{4}-\d{2}-\d{2})$/,
     roster: /^att:v1:roster:([^:]+):([^:]+)$/,
-    schools: /^att:v1:schools$/
+    schools: /^att:v1:schools$/,
+    sessionMonths: /^att:v1:sessionMonths$/
   };
 
   // RTDB 키에 쓸 수 없는 문자(. # $ [ ] /)는 %XX 로 바꿔 넣는다.
@@ -52,6 +54,7 @@
     if ((m = R.pts.exec(k))) return { kind: "pts", school: m[1], cls: m[2], date: m[3] };
     if ((m = R.roster.exec(k))) return { kind: "roster", school: m[1], cls: m[2] };
     if (R.schools.test(k)) return { kind: "schools" };
+    if (R.sessionMonths.test(k)) return { kind: "sessionMonths" };
     return null;
   }
 
@@ -62,6 +65,7 @@
       return kindNode(pk.kind) + "/" + pk.date + "/" + pk.school + "/" + pk.cls;
     }
     if (pk.kind === "schools") return "schools";
+    if (pk.kind === "sessionMonths") return "sessionMonths";
     return "rosters/" + pk.school + "/" + pk.cls;
   }
 
@@ -89,6 +93,9 @@
   var schoolsLoaded = false;
   var schoolsRef = null;
   var schoolsRemote = Object.create(null);  // schools/<학교> → 마지막으로 서버에서 본 값
+  var sessionLoaded = false;
+  var sessionRef = null;
+  var sessionRemote = {};                   // { <학교>: { <YYYY-MM>: [날짜…] } } 마지막으로 서버에서 본 값
   var remoteState = Object.create(null);  // RTDB 경로 → 마지막으로 서버에서 본 값
 
   function invalidate() { keyList = null; }
@@ -318,6 +325,63 @@
     if (cache[key] !== val) { cacheSet(key, val); changed.push(key); }
     schoolsRemote = out;
     return changed;
+  }
+
+  // 수업 월(수업일 날짜 목록): { <학교>: { <YYYY-MM>: ["YYYY-MM-DD", …] } }
+  // RTDB 는 배열을 {0:…, 1:…} 로 돌려주므로 두 모양을 모두 받아 날짜 배열로 맞춘다.
+  function normalizeSessionMonths(node) {
+    var out = {};
+    if (node && typeof node === "object") {
+      Object.keys(node).forEach(function (school) {
+        var sn = node[school];
+        if (!sn || typeof sn !== "object") return;
+        var months = {};
+        Object.keys(sn).forEach(function (ym) {
+          if (!/^\d{4}-\d{2}$/.test(ym)) return;
+          var raw = sn[ym];
+          var arr = Array.isArray(raw)
+            ? raw.slice()
+            : (raw && typeof raw === "object"
+                ? Object.keys(raw).sort(function (a, b) { return (+a) - (+b); }).map(function (k) { return raw[k]; })
+                : []);
+          var dates = [];
+          arr.forEach(function (d) {
+            d = String(d || "");
+            if (/^\d{4}-\d{2}-\d{2}$/.test(d) && dates.indexOf(d) < 0) dates.push(d);
+          });
+          dates.sort();
+          if (dates.length) months[ym] = dates;
+        });
+        if (Object.keys(months).length) out[school] = months;
+      });
+    }
+    return out;
+  }
+
+  function applySessionMonths(node) {
+    var out = normalizeSessionMonths(node);
+    var changed = [];
+    var key = "att:v1:sessionMonths";
+    var val = JSON.stringify(out);
+    if (cache[key] !== val) { cacheSet(key, val); changed.push(key); }
+    sessionRemote = out;
+    return changed;
+  }
+
+  function ensureSessionMonths() {
+    if (sessionLoaded || !db) return Promise.resolve(sessionLoaded);
+    sessionLoaded = true;
+    sessionRef = db.ref(ROOT + "/sessionMonths");
+    return new Promise(function (resolve) {
+      var settled = false;
+      sessionRef.on("value", function (snap) {
+        var changed = applySessionMonths(snap.val());
+        if (!settled) { settled = true; resolve(true); }
+        if (changed.length) scheduleNotify(null, anyExternal(changed));
+      }, function () {
+        if (!settled) { settled = true; resolve(false); }
+      });
+    });
   }
 
   function scheduleNotify(date, external) {
@@ -551,6 +615,30 @@
         if (n2) schedule();
         return;
       }
+      if (pk.kind === "sessionMonths") {
+        var nextSm = null;
+        try { nextSm = normalizeSessionMonths(JSON.parse(v)); } catch (e) { nextSm = {}; }
+        var n3 = 0;
+        var names = {};
+        Object.keys(nextSm).forEach(function (s) { names[s] = 1; });
+        Object.keys(sessionRemote).forEach(function (s) { names[s] = 1; });
+        Object.keys(names).forEach(function (s) {
+          var a = sessionRemote[s] || {}, b = nextSm[s] || {};
+          var months = {};
+          Object.keys(a).forEach(function (m) { months[m] = 1; });
+          Object.keys(b).forEach(function (m) { months[m] = 1; });
+          Object.keys(months).forEach(function (m) {
+            var va = a[m] ? JSON.stringify(a[m]) : null;
+            var vb = b[m] ? JSON.stringify(b[m]) : null;
+            if (va === vb) return;
+            queue["sessionMonths/" + s + "/" + m] = b[m] ? b[m] : null;
+            n3++;
+          });
+        });
+        sessionRemote = nextSm;
+        if (n3) schedule();
+        return;
+      }
       if (pk.kind === "roster") {
         var obj = null;
         try { obj = JSON.parse(v); } catch (e) { obj = null; }
@@ -578,6 +666,18 @@
         if (n) schedule();
         return;
       }
+      if (pk.kind === "sessionMonths") {
+        var n4 = 0;
+        Object.keys(sessionRemote).forEach(function (s) {
+          Object.keys(sessionRemote[s] || {}).forEach(function (m) {
+            queue["sessionMonths/" + s + "/" + m] = null;
+            n4++;
+          });
+        });
+        sessionRemote = {};
+        if (n4) schedule();
+        return;
+      }
       if (pk.kind === "roster") {
         queue[p] = null;
         remoteState[p] = null;
@@ -597,6 +697,7 @@
     attach: attach,
     ensureRosters: ensureRosters,
     ensureSchools: ensureSchools,
+    ensureSessionMonths: ensureSessionMonths,
     ensureDate: ensureDate,
     ensureMonth: ensureMonth,
     ensureRange: ensureRange,
@@ -684,6 +785,14 @@
           });
         });
       }
+      if (seed.sessionMonths && typeof seed.sessionMonths === "object") {
+        var smSeed = normalizeSessionMonths(seed.sessionMonths);
+        Object.keys(smSeed).forEach(function (school) {
+          Object.keys(smSeed[school]).forEach(function (ym) {
+            updates["sessionMonths/" + school + "/" + ym] = smSeed[school][ym];
+          });
+        });
+      }
       return db.ref(ROOT).update(updates).then(function () { return true; });
     },
     decodeSeed: function (payload) {
@@ -759,9 +868,12 @@
       dateRefs = Object.create(null);
       if (rosterRef) { try { rosterRef.off(); } catch (e) {} rosterRef = null; }
       if (schoolsRef) { try { schoolsRef.off(); } catch (e) {} schoolsRef = null; }
+      if (sessionRef) { try { sessionRef.off(); } catch (e) {} sessionRef = null; }
       rostersLoaded = false;
       schoolsLoaded = false;
+      sessionLoaded = false;
       schoolsRemote = Object.create(null);
+      sessionRemote = {};
       ready = false;
       status();
     }

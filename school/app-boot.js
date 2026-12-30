@@ -1,8 +1,8 @@
 /*!
  * app-boot.js — 로그인 게이트 · 기본 명단 로드 · 부팅
  *
- *   ① 구글 로그인(허용 계정만) → ② attendance/school/default_rosters·schools 를 RTDB 에서 읽어
- *   DEFAULTS·SCHOOLS 채우기 → ③ 명단 덮어쓰기(rosters)·오늘 날짜 스냅숏을 받은 뒤 boot() 호출
+ *   ① 구글 로그인(허용 계정만) → ② attendance/school/default_rosters·schools·sessionMonths 를 RTDB 에서 읽어
+ *   DEFAULTS·SCHOOLS·수업 월을 채우기 → ③ 명단 덮어쓰기(rosters)·오늘 날짜 스냅숏을 받은 뒤 boot() 호출
  * 로그인 전에는 학생 이름·명단이 한 줄도 화면에 나오지 않는다.
  */
 (function () {
@@ -137,6 +137,7 @@
         window.applyDefaultRosters(defaults);
         return LS.ensureSchools();
       })
+      .then(function () { return LS.ensureSessionMonths ? LS.ensureSessionMonths() : true; })
       .then(function () { return LS.ensureRosters(); })
       .then(function () { return LS.ensureDate(todayStr()); })
       .then(function () {

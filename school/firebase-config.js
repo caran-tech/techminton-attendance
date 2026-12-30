@@ -11,6 +11,7 @@
  *   · records/<날짜>/<학교>/<반>/<학생키> : 날짜별 출결
  *   · points/<날짜>/<학교>/<반>/<학생키>  : 날짜별 상점
  *   · rosters/<학교>/<반>        : 명단을 고쳤을 때만 생기는 덮어쓰기 명단
+ *   · sessionMonths/<학교>/<YYYY-MM> : 수업 월(수업일 날짜 목록, 예: ["2026-12-31", …]). 설정이 없으면 달력 기준으로 보여 준다.
  * 체육관 출석부의 `attendance/meta`·`days`·`perm`·`log` 와는 겹치지 않습니다.
  * (접근 규칙은 기존 `attendance` 규칙을 그대로 따릅니다 — 추가 규칙 변경 없음)
  */
@@ -26,4 +27,4 @@ window.FIREBASE_CONFIG = {
 
 window.ALLOWED_EMAILS = ["tjtechminton@gmail.com"];
 
-window.APP_VERSION = "1.0.0 (2026-12-18)";
+window.APP_VERSION = "1.1.0 (2026-12-31)";

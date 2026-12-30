@@ -8,24 +8,24 @@
  *  · 캐시 이름은 `tm-school-` 접두사로만 지운다 — 체육관 출석부(루트)의 캐시(tm-att-…)를 건드리지 않는다.
  *  · 학생 명단은 캐시에 넣지 않는다(로그인 뒤 Firebase 에서만 받는다).
  */
-const VERSION = "tm-school-v3";  // 2026-12-18 갤럭시 위아래 스크롤 복구 (overflow-x:clip)
+const VERSION = "tm-school-v4";  // 2026-12-31 수업 월(수업일 목록·휴강/주 추가)·공휴일 빨간 표기
 const CACHE_PREFIX = "tm-school-";
 const SHELL = [
   "./",
   "./index.html",
-  "./firebase-config.js?v=20261218",
-  "./store.js?v=20261218",
-  "./app-boot.js?v=20261218",
-  "./manifest.webmanifest?v=20261218",
-  "./favicon.svg?v=20261218",
-  "./favicon-32.png?v=20261218",
-  "./apple-touch-icon.png?v=20261218",
-  "./icon-192.png?v=20261218",
-  "./icon-512.png?v=20261218",
-  "./icon-maskable-512.png?v=20261218",
-  "./vendor/firebase-app-compat.js?v=20261218",
-  "./vendor/firebase-auth-compat.js?v=20261218",
-  "./vendor/firebase-database-compat.js?v=20261218"
+  "./firebase-config.js?v=20261231",
+  "./store.js?v=20261231",
+  "./app-boot.js?v=20261231",
+  "./manifest.webmanifest?v=20261231",
+  "./favicon.svg?v=20261231",
+  "./favicon-32.png?v=20261231",
+  "./apple-touch-icon.png?v=20261231",
+  "./icon-192.png?v=20261231",
+  "./icon-512.png?v=20261231",
+  "./icon-maskable-512.png?v=20261231",
+  "./vendor/firebase-app-compat.js?v=20261231",
+  "./vendor/firebase-auth-compat.js?v=20261231",
+  "./vendor/firebase-database-compat.js?v=20261231"
 ];
 const SHELL_SET = new Set(SHELL.map((p) => new URL(p, self.location).pathname));
 

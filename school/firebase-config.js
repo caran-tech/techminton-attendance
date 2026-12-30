@@ -27,4 +27,4 @@ window.FIREBASE_CONFIG = {
 
 window.ALLOWED_EMAILS = ["tjtechminton@gmail.com"];
 
-window.APP_VERSION = "1.1.1 (2026-12-31)";
+window.APP_VERSION = "1.1.2 (2026-12-31)";

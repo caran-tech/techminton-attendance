@@ -26,6 +26,7 @@
   --ink-3:#87998f;
   --line:#dfe8e2;
   --line-2:#cfdcd4;
+  --grid:#c2d1da;
   --brand:#0f9d6e;
   --brand-2:#0b7a56;
   --brand-soft:#e6f6ee;
@@ -46,7 +47,7 @@
   :root{
     --bg:#0b1210; --bg-2:#0f1a16; --card:#141f1b; --card-2:#182621;
     --ink:#e9f1ec; --ink-2:#9db2a7; --ink-3:#71857b;
-    --line:#22322c; --line-2:#2c3f38;
+    --line:#22322c; --line-2:#2c3f38; --grid:#3d4f59;
     --brand:#3ddc9a; --brand-2:#7fe9bd; --brand-soft:#122a21;
     --navy:#e9f1ec; --rose:#ff8a7f; --rose-soft:#331a19;
     --amber:#e6b654; --amber-soft:#2b2412;
@@ -58,7 +59,7 @@
 html[data-theme="light"]{
   --bg:#eef3ef; --bg-2:#e4ece6; --card:#ffffff; --card-2:#f6faf7;
   --ink:#12241e; --ink-2:#556a61; --ink-3:#87998f;
-  --line:#dfe8e2; --line-2:#cfdcd4;
+  --line:#dfe8e2; --line-2:#cfdcd4; --grid:#c2d1da;
   --brand:#0f9d6e; --brand-2:#0b7a56; --brand-soft:#e6f6ee;
   --navy:#123a4f; --rose:#cf5148; --rose-soft:#fdeceb;
   --amber:#b07c12; --amber-soft:#fdf3dc; --gold:#a9781a; --gold-soft:#fcf3da; --gold-line:rgba(169,120,26,.3); --ring:rgba(15,157,110,.28);
@@ -67,7 +68,7 @@ html[data-theme="light"]{
 html[data-theme="dark"]{
   --bg:#0b1210; --bg-2:#0f1a16; --card:#141f1b; --card-2:#182621;
   --ink:#e9f1ec; --ink-2:#9db2a7; --ink-3:#71857b;
-  --line:#22322c; --line-2:#2c3f38;
+  --line:#22322c; --line-2:#2c3f38; --grid:#3d4f59;
   --brand:#3ddc9a; --brand-2:#7fe9bd; --brand-soft:#122a21;
   --navy:#e9f1ec; --rose:#ff8a7f; --rose-soft:#331a19;
   --amber:#e6b654; --amber-soft:#2b2412; --gold:#ecc464; --gold-soft:#2b2411; --gold-line:rgba(236,196,100,.3); --ring:rgba(61,220,154,.3);
@@ -326,6 +327,11 @@ table.mtab{border-collapse:separate;border-spacing:0;font-size:12px;min-width:10
 .mtab tbody tr:last-child td{border-bottom:0}
 .mtab tbody tr.is-x .nmcol{background:linear-gradient(90deg,var(--rose-soft),var(--card))}
 .dcol{width:27px;min-width:27px}
+/* 날짜 열 세로 구분선: 학생|첫 날짜, 날짜|날짜, 마지막 날짜|출석/총수업/출석률 */
+.mtab .nmcol{border-right:1px solid var(--grid)}
+.mtab .dcol{border-left:1px solid var(--grid)}
+.mtab .nmcol + .dcol{border-left:0}
+.mtab thead th.dcol{white-space:nowrap}
 .dcol .cell{font-size:12px}
 .dcol.today{background:var(--brand-soft)!important;color:var(--brand);border-bottom-color:rgba(15,157,110,.32)}
 .cell{width:100%;height:40px;display:grid;place-items:center;font-family:"JetBrains Mono",monospace;font-size:13px;font-weight:700;color:var(--ink-3);appearance:none;-webkit-appearance:none;border-radius:0;background:none}
@@ -333,7 +339,7 @@ table.mtab{border-collapse:separate;border-spacing:0;font-size:12px;min-width:10
 html[data-theme="dark"] .cell.o{color:var(--brand)}
 .cell.x{color:var(--rose);background:var(--rose-soft)}
 .cell.empty-c{color:var(--line-2)}
-.scol{width:35px;min-width:35px;border-left:1px solid var(--line)}
+.scol{width:35px;min-width:35px;border-left:1px solid var(--grid)}
 .scol b{font-family:Pretendard,-apple-system,system-ui,sans-serif;font-weight:800;color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums}
 .scol.rate b{color:var(--ink-2)}
 .scol.rate b.hi{color:var(--brand-2)}

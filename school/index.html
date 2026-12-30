@@ -374,6 +374,8 @@ html[data-theme="dark"] .smsum .smcnt{color:var(--brand)}
 .smstart{display:flex;align-items:center;gap:8px;margin-top:10px}
 .smstart label{flex:none;font-size:11.5px;font-weight:800;color:var(--ink-3)}
 .smstart input{flex:1;min-width:0;height:44px;border-radius:11px;border:1px solid var(--line-2);background:var(--card-2);padding:0 10px;font-size:14px;font-weight:700}
+.smstart-btn{flex:none;height:44px;padding:0 11px;border-radius:11px;background:var(--brand-soft);border:1px solid var(--brand);color:var(--brand-2);font-size:12px;font-weight:800;white-space:nowrap}
+html[data-theme="dark"] .smstart-btn{color:var(--brand)}
 .smacts{display:flex;gap:6px;margin-top:10px}
 .smact{flex:1 1 0;min-width:0;height:42px;border-radius:10px;background:var(--card);border:1px solid var(--line-2);font-size:12px;font-weight:800;color:var(--ink-2);display:flex;align-items:center;justify-content:center;padding:0 4px;white-space:nowrap}
 .smact:active{background:var(--bg-2)}
@@ -1613,23 +1615,19 @@ function openSessionMonthSheet(){
       body.innerHTML = summaryHtml()
         + '<p class="sh-lab">수업일</p>'
         + rowsHtml()
-        + '<div class="smstart"><label for="smStart">시작일</label><input type="date" id="smStart" value="'+esc(draft()[0])+'"></div>'
+        + '<div class="smstart"><label for="smStart">시작일</label><input type="date" id="smStart" value="'+esc(draft()[0])+'">'
+          + '<button class="smstart-btn" data-sm-act="apply">이 날부터 4주</button></div>'
         + '<div class="smacts">'
           + '<button class="smact" data-sm-act="add">+1주 추가</button>'
           + '<button class="smact" data-sm-act="del">− 마지막 주</button>'
-          + '<button class="smact" data-sm-act="reset">초기화 (4주)</button>'
         + '</div>'
         + '<div class="sheetfoot">'
           + '<button class="btn ghost" data-sm-act="clear"'+(isCfg?'':' disabled style="opacity:.45"')+'>설정 해제</button>'
           + '<button class="btn brand" data-x>완료</button>'
         + '</div>'
-        + '<p class="sheet-foot-note">휴강/제외를 누르면 그 주를 빼고 다음 주 수업일을 자동으로 채워요. 5주 달은 <b>+1주 추가</b>, 2주 달은 <b>− 마지막 주</b>로 맞춰요.</p>';
-      var inp = body.querySelector('#smStart');
-      if (inp) inp.addEventListener('change', function(){
-        var v = inp.value;
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
-        persist(sessionAuto4(v), '시작일을 '+fmtShort(v)+'로 바꿨어요');
-      });
+        + '<p class="sheet-foot-note">시작일을 고른 뒤 <b>이 날부터 4주</b>를 누르면 매주 그 요일로 4회가 채워져요. <b>휴강/제외</b>는 그 주를 빼고 다음 주 수업일을 대신 넣고, 5주 달은 <b>+1주 추가</b>, 2주 달은 <b>− 마지막 주</b>로 맞춰요.</p>';
+      /* 날짜 입력은 모든 자리가 다 채워져 change 가 오므로, 여기서 바로 저장하면
+         PC 브라우저에서 연도 입력 도중 칸이 다시 그려져 입력이 끊긴다. → 버튼을 눌렀을 때만 적용 */
     }
     function persist(arr, msg, undo){
       saveSessionMonth(school, ym, arr);
@@ -1667,11 +1665,12 @@ function openSessionMonthSheet(){
         if (cur.length <= 1) { showToast('수업일이 하나뿐이에요'); return; }
         var removed = cur[cur.length-1];
         persist(cur.slice(0, -1), fmtShort(removed)+'를 뺐어요', cur.slice());
-      } else if (a === 'reset') {
+      } else if (a === 'apply') {
         var inp = body.querySelector('#smStart');
-        var s = (inp && /^\d{4}-\d{2}-\d{2}$/.test(inp.value)) ? inp.value : baseStart;
+        var sv = inp ? inp.value : '';
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(sv)) { showToast('시작일을 골라 주세요'); return; }
         var old = cfg();
-        persist(sessionAuto4(s), '시작일부터 4주로 맞췄어요', old === null ? undefined : old);
+        persist(sessionAuto4(sv), '시작일 '+fmtShort(sv)+'부터 4주로 채웠어요', old === null ? undefined : old);
       } else if (a === 'clear') {
         var old2 = cfg();
         if (!old2) return;

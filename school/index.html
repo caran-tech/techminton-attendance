@@ -1660,11 +1660,11 @@ function openSessionMonthSheet(){
       var cur = draft();
       if (a === 'add') {
         var nx2 = shiftDate(cur[cur.length-1], 7);
-        persist(cur.concat([nx2]), '다음 주 '+fmtShort(nx2)+'를 추가했어요');
+        persist(cur.concat([nx2]), '다음 주 '+fmtShort(nx2)+'을 추가했어요');
       } else if (a === 'del') {
         if (cur.length <= 1) { showToast('수업일이 하나뿐이에요'); return; }
         var removed = cur[cur.length-1];
-        persist(cur.slice(0, -1), fmtShort(removed)+'를 뺐어요', cur.slice());
+        persist(cur.slice(0, -1), fmtShort(removed)+'을 뺐어요', cur.slice());
       } else if (a === 'apply') {
         var inp = body.querySelector('#smStart');
         var sv = inp ? inp.value : '';

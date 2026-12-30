@@ -1756,8 +1756,8 @@
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
-<script src="firebase-config.js?v=1.0.24"></script>
-<script src="store.js?v=1.0.24"></script>
+<script src="firebase-config.js?v=1.0.25"></script>
+<script src="store.js?v=1.0.25"></script>
 <script>
 var STUDENTS = [];        /* 로그인 뒤 attendance/roster 에서 채운다 */
 var SHUTTLE_ROUTES = {};  /* 로그인 뒤 attendance/roster/routes 에서 채운다 */
@@ -1924,6 +1924,24 @@ function isFutureRegularRow(s, kind, dateStr) {
   return kind !== "mk" && isBeforeStartDate(s, dateStr || currentDate);
 }
 
+// --- 종료일(휴원·종료 원생, v1.0.25) ---
+// 원생 데이터에 endDate("YYYY-MM-DD")가 있으면 그 날까지는 정규 명단에 나오고, 다음 날부터는 정규 명단에서 빠진다.
+// (+ 보강으로 직접 넣은 mk는 정상 체크·집계 대상. 원생이 돌아오면 RTDB 명단에서 endDate만 지우면 된다.)
+function getStudentEndDate(s) {
+  if (!s) return "";
+  return s.endDate || "";
+}
+// 종료일이 지난 날짜인가 (dateStr > endDate)
+function isAfterEndDate(s, dateStr) {
+  const ed = getStudentEndDate(s);
+  return Boolean(ed && (dateStr || currentDate) > ed);
+}
+// 차량 운행표의 이름이 종료일 지난 원생인가
+function isShNameAfterEnd(name, dateStr) {
+  const st = resolveStudentByName(name);
+  return st ? isAfterEndDate(st, dateStr || currentDate) : false;
+}
+
 function keyFor(dateStr, id) {
   return `att:${dateStr}:${id}`;
 }
@@ -2030,13 +2048,14 @@ function attStudentSessions(dateStr, s) {
   if (!s) return [];
   const dayKor = getDayKor(dateStr);
   const beforeStart = isBeforeStartDate(s, dateStr);
+  const afterEnd = isAfterEndDate(s, dateStr);   // 종료일 지난 원생은 정규·고정에서 빠진다(보강 mk는 허용, v1.0.25)
   const out = [];
   SESSIONS.forEach(sess => {
     const del = getAttPermDel(dayKor, sess.key).includes(s.id);
-    const isReg = s.days.includes(dayKor) && getStudentTime(s, dayKor) === sess.key && !del
+    const isReg = !afterEnd && s.days.includes(dayKor) && getStudentTime(s, dayKor) === sess.key && !del
       && !isDayHidden(dateStr, s, sess.key);
     const isMk = getAllMakeupSessions(dateStr, s.id).indexOf(sess.key) >= 0;
-    const isPerm = !del && getAttPermAdd(dayKor, sess.key).includes(s.id);
+    const isPerm = !afterEnd && !del && getAttPermAdd(dayKor, sess.key).includes(s.id);
     // 시작일 전이라도 + 보강으로 넣은 부(mk)는 보강으로 먼저 잡는다.
     if (beforeStart && isMk) out.push({ key: sess.key, label: sess.label, kind: "mk" });
     else if (isReg) out.push({ key: sess.key, label: sess.label, kind: "reg" });
@@ -2055,7 +2074,7 @@ function attStudentWhereText(dateStr, s) {
 }
 // 그 요일·그 부에 원래 속해 있는 원생인가 (정규 수업 또는 고정 추가)
 function attBelongsTo(s, dayKor, sess, dateStr) {
-  if (s.days.includes(dayKor) && getStudentTime(s, dayKor) === sess) return true;
+  if (!isAfterEndDate(s, dateStr) && s.days.includes(dayKor) && getStudentTime(s, dayKor) === sess) return true;
   return getAttPermAdd(dayKor, sess).includes(s.id);
 }
 
@@ -2108,7 +2127,7 @@ function renderMakeupList() {
   const permIds = new Set(getAttPermAdd(dayKor, modalSessKey));
   const rows = STUDENTS.map(s => {
     const beforeStart = isBeforeStartDate(s, currentDate);
-    const isRegularHere = !beforeStart && s.days.includes(dayKor) && getStudentTime(s, dayKor) === modalSessKey;
+    const isRegularHere = !beforeStart && !isAfterEndDate(s, currentDate) && s.days.includes(dayKor) && getStudentTime(s, dayKor) === modalSessKey;
     const isMakeupHere = getAllMakeupSessions(currentDate, s.id).indexOf(modalSessKey) >= 0;
     const isPermHere = !beforeStart && permIds.has(s.id) && !delIds.has(s.id);
     const restore = delIds.has(s.id) && (isRegularHere || permIds.has(s.id));
@@ -2553,11 +2572,13 @@ function renderToday() {
     const regInSess = STUDENTS.filter(s => getStudentTime(s, dayKor) === sess.key
       && (showAll || s.days.includes(dayKor))
       && !delIds.has(s.id)
+      && !isAfterEndDate(s, currentDate)
       && !isDayHidden(currentDate, s, sess.key));
     const permEntries = getAttPermEntries(dayKor, sess.key)
       .filter(e => !delIds.has(e.id))
       .map(e => ({ s: STUDENTS.find(x => x.id === e.id), addedDate: e.addedDate }))
-      .filter(x => x.s && !regInSess.some(r => r.id === x.s.id))
+      .filter(x => x.s && !isAfterEndDate(x.s, currentDate))
+      .filter(x => !regInSess.some(r => r.id === x.s.id))
       .filter(x => !isDayHidden(currentDate, x.s, sess.key));
     // 시작일 전 원생이라도 + 보강으로 넣은 부(mk)는 정규·고정 행보다 보강 행으로 먼저 보여 준다(정상 체크 가능).
     const mkInSess = STUDENTS.filter(s => getAllMakeupSessions(currentDate, s.id).indexOf(sess.key) >= 0
@@ -2738,6 +2759,12 @@ function monthlyTimeLabel(s) {
   return groups.map(g => `${g.days.join("·")} ${g.key}`).join(" · ");
 }
 
+// 종료일이 있는 원생은 그 달 1일이 종료일보다 뒤면 월별 현황·CSV에서도 뺀다(v1.0.25)
+function isHiddenInMonth(s, monthStr) {
+  const ed = getStudentEndDate(s);
+  return Boolean(ed && (monthStr + "-01") > ed);
+}
+
 function renderMonthly() {
   if (window.LS && !LS.hasMonth(currentMonth)) {
     const tb = document.getElementById("monthlyBody");
@@ -2755,7 +2782,7 @@ function renderMonthly() {
 
   const TIME_ORDER = { "5시 30분": 1, "7시": 2, "8시 30분": 3 };
   const cmpMonthly = (a, b) => (TIME_ORDER[a.time] || 9) - (TIME_ORDER[b.time] || 9) || a.name.localeCompare(b.name, "ko");
-  [...STUDENTS].sort(cmpMonthly).forEach(s => {
+  [...STUDENTS].filter(s => !isHiddenInMonth(s, currentMonth)).sort(cmpMonthly).forEach(s => {
     const arr = recs[s.id] || [];
     const p = arr.filter(x => x.val === "P").length;
     const mk = arr.filter(x => x.val === "P" && x.makeup).length;
@@ -2792,7 +2819,7 @@ function monthCsvText() {
   const lines = ["이름,수업시간,반/급수,출석,보강,결석,상세기록"];
   const TIME_ORDER = { "5시 30분": 1, "7시": 2, "8시 30분": 3 };
   const cmpMonthly = (a, b) => (TIME_ORDER[a.time] || 9) - (TIME_ORDER[b.time] || 9) || a.name.localeCompare(b.name, "ko");
-  [...STUDENTS].sort(cmpMonthly).forEach(s => {
+  [...STUDENTS].filter(s => !isHiddenInMonth(s, currentMonth)).sort(cmpMonthly).forEach(s => {
     const arr = recs[s.id] || [];
     const p = arr.filter(x => x.val === "P").length;
     const mk = arr.filter(x => x.val === "P" && x.makeup).length;
@@ -2814,10 +2841,10 @@ function downloadCSV(e) {
 
 // 📤 시트 보내기 — 앱이 든 값 중 그 날짜(과 그 요일 고정 이동)만 골라 Apps Script 로 보낸다.
 // Apps Script `sync` 가 읽는 키 모양과 같아야 한다(work/att-webapp/04-apps-script-doPost.gs).
-// 시작일 전 정규·고정 예정 원생은 그날 보강(mk)이 없으면 시트로 보내지 않는다(v1.0.20).
+// 시작일 전 정규·고정 예정 원생과 종료일이 지난 원생은 그날 보강(mk)이 없으면 시트로 보내지 않는다(v1.0.20·v1.0.25).
 function attSheetFutureIds(dateStr) {
   const mkIds = new Set(STUDENTS.filter(s => getAllMakeupSessions(dateStr, s.id).length > 0).map(s => s.id));
-  return new Set(STUDENTS.filter(s => isBeforeStartDate(s, dateStr) && !mkIds.has(s.id)).map(s => s.id));
+  return new Set(STUDENTS.filter(s => (isBeforeStartDate(s, dateStr) || isAfterEndDate(s, dateStr)) && !mkIds.has(s.id)).map(s => s.id));
 }
 // 키에 들어 있는 원생 ID (att:날짜:ID[:부], makeup:날짜:ID, att:mkSet/att:dayMove/att:dayAdd:날짜:ID)
 function attSheetKeyStudentId(k) {
@@ -3755,7 +3782,7 @@ function linkAttMakeup(sid) {
   const dayKor = getDayKor(currentDate);
   // 오늘 그 부가 이미 정규 수업이면 출석부에는 보강으로 넣지 않는다.
   // (시작일 전 원생은 정규 명단에 없으므로 보강으로 넣어 준다.)
-  if (!isBeforeStartDate(s, currentDate) && s.days.includes(dayKor) && getStudentTime(s, dayKor) === sessKey) return "";
+  if (!isBeforeStartDate(s, currentDate) && !isAfterEndDate(s, currentDate) && s.days.includes(dayKor) && getStudentTime(s, dayKor) === sessKey) return "";
   if (getAllMakeupSessions(currentDate, s.id).length) return ""; // 이미 다른 곳에서 보강이 잡혀 있으면 그대로 둔다.
   setMakeupSessions(currentDate, s.id, [sessKey]);
   setSessStatus(currentDate, s.id, sessKey, "P");
@@ -3771,7 +3798,7 @@ function unlinkAttMakeup(sid) {
     removeMakeupSession(currentDate, sid, flagged);
     const s = STUDENTS.find(x => x.id === sid);
     const dayKor = getDayKor(currentDate);
-    const isRegular = s && !isBeforeStartDate(s, currentDate) && s.days.includes(dayKor) && getStudentTime(s, dayKor) === flagged;
+    const isRegular = s && !isBeforeStartDate(s, currentDate) && !isAfterEndDate(s, currentDate) && s.days.includes(dayKor) && getStudentTime(s, dayKor) === flagged;
     if (!isRegular && getSessStatus(currentDate, sid, flagged) === "P") {
       setSessStatus(currentDate, sid, flagged, "");
     }
@@ -4080,7 +4107,7 @@ function renderShMkList() {
   const dayKor = getDayKor(currentDate);
   // 시작일 전 신규 원생은 기본 노선 명단에서 숨겨 두므로, 보강 검색 목록에는 다시 나온다.
   const routeNames = getShRouteNames(shMkStopIdx, shMkType)
-    .filter(nm => !isShNameBeforeStart(nm, currentDate));
+    .filter(nm => !isShNameBeforeStart(nm, currentDate) && !isShNameAfterEnd(nm, currentDate));
   const onRoute = new Set(routeNames);
   const onRouteBase = new Set(routeNames.map(shBaseName));
   const removedIds = shRemovedIds(dayKor, shSess, shMkStopIdx);
@@ -4525,6 +4552,7 @@ function buildShuttleStops(sess, stops, dayKor, flx) {
         if (itemFlex && flx && flx !== itemFlex) return;
         if (removedNames.includes(name)) return; // 이 요일·이 정류장 명단에서 뼈 둔 학생
         const stu = resolveStudentByName(name);
+        if (stu && isAfterEndDate(stu, currentDate)) return; // 종료일 지난 원생은 노선 칩에서 숨김(v1.0.25)
         const future = stu ? isBeforeStartDate(stu, currentDate) : false;
         if (future && stu && mkSids.has(stu.id)) return; // 같은 사람이 보강(mk) 칩으로 들어 있으면 그 칩만 표시
         count++;
@@ -4553,6 +4581,7 @@ function buildShuttleStops(sess, stops, dayKor, flx) {
       getShPerms(dayKor, sess, idx).forEach((p, pIdx) => {
         if (p.type !== type) return;
         const permStu = p.id ? STUDENTS.find(x => x.id === p.id) : resolveStudentByName(p.name);
+        if (permStu && isAfterEndDate(permStu, currentDate)) return; // 종료일 지난 원생 고정 칩도 숨김(v1.0.25)
         const permFuture = permStu ? isBeforeStartDate(permStu, currentDate) : false;
         if (permFuture && permStu && mkSids.has(permStu.id)) return; // 보강 칩으로 들어 있으면 그 칩만 표시
         count++;
@@ -5195,6 +5224,6 @@ switchTab("shuttle");
 }
 window.boot = boot;
 </script>
-<script src="app-boot.js?v=1.0.24"></script>
+<script src="app-boot.js?v=1.0.25"></script>
 </body>
 </html>
